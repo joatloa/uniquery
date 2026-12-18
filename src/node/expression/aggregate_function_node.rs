@@ -4,7 +4,7 @@ use crate::node::{
     OperationNode, OrderByNode, OverNode, WhereNode,
     expression::walk_over,
     query::{walk_order_by, walk_where},
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -34,7 +34,7 @@ pub(crate) fn walk_aggregate_function<V: OperationNodeVisitor + ?Sized>(
         VisitControl::Continue => {}
     }
     for child in &node.aggregated {
-        if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+        if let VisitControl::Break = walk_node_at(visitor, child) {
             return VisitControl::Break;
         }
     }

@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode, SelectModifier,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,13 +28,13 @@ pub(crate) fn walk_select_modifier<V: OperationNodeVisitor + ?Sized>(
         VisitControl::Continue => {}
     }
     if let Some(child) = &node.raw_modifier
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }
     if let Some(children) = &node.of {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

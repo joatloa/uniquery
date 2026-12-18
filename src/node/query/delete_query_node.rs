@@ -7,7 +7,7 @@ use crate::node::{
         walk_explain, walk_from, walk_join, walk_limit, walk_order_by, walk_output, walk_returning,
         walk_top, walk_using, walk_where, walk_with,
     },
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,7 +88,7 @@ pub(crate) fn walk_delete_query<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.end_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,7 +25,7 @@ pub(crate) fn walk_group_by_item<V: OperationNodeVisitor + ?Sized>(
         VisitControl::SkipChildren => return VisitControl::Continue,
         VisitControl::Continue => {}
     }
-    if let VisitControl::Break = walk_operation_node_at(visitor, node.group_by.as_ref()) {
+    if let VisitControl::Break = walk_node_at(visitor, node.group_by.as_ref()) {
         return VisitControl::Break;
     }
     VisitControl::Continue

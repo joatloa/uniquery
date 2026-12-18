@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use uniquery::node::{
-    visitor::{OperationNodeVisitor, VisitControl, walk},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
     *,
 };
 
@@ -101,7 +101,7 @@ fn visitor_recursively_visits_nested_nodes() {
     });
 
     let mut recorder = Recorder::default();
-    assert_eq!(walk(&mut recorder, &query), VisitControl::Continue);
+    assert_eq!(walk_node_at(&mut recorder, &query), VisitControl::Continue);
     assert_eq!(
         recorder.events,
         vec![
@@ -166,7 +166,7 @@ fn visitor_traverses_union_node_variants() {
     });
     let mut recorder = Recorder::default();
     assert_eq!(
-        walk(&mut recorder, &reference_selection),
+        walk_node_at(&mut recorder, &reference_selection),
         VisitControl::Continue
     );
     assert_eq!(recorder.events, vec!["reference", "column"]);
@@ -176,7 +176,7 @@ fn visitor_traverses_union_node_variants() {
     });
     let mut recorder = Recorder::default();
     assert_eq!(
-        walk(&mut recorder, &select_all_selection),
+        walk_node_at(&mut recorder, &select_all_selection),
         VisitControl::Continue
     );
     assert_eq!(recorder.events, vec!["select_all"]);
@@ -192,7 +192,7 @@ fn visitor_traverses_union_node_variants() {
         ],
     });
     let mut recorder = Recorder::default();
-    assert_eq!(walk(&mut recorder, &values), VisitControl::Continue);
+    assert_eq!(walk_node_at(&mut recorder, &values), VisitControl::Continue);
     assert_eq!(
         recorder.events,
         vec!["value_list", "value", "primitive_list"]
@@ -233,9 +233,9 @@ fn visitor_continue_skip_children_and_break_semantics() {
     });
     let mut skip_select = SkipSelectChildren { visited: 0 };
     assert_eq!(
-        walk(&mut skip_select, &query),
+        walk_node_at(&mut skip_select, &query),
         VisitControl::Continue,
-        "SkipChildren must not terminate the whole walk"
+        "SkipChildren must not terminate the whole walk_node_at"
     );
     assert_eq!(
         skip_select.visited, 1,
@@ -276,7 +276,10 @@ fn visitor_continue_skip_children_and_break_semantics() {
     let mut skip_one = SkipOneSibling {
         raw_seen: Vec::new(),
     };
-    assert_eq!(walk(&mut skip_one, &siblings), VisitControl::Continue);
+    assert_eq!(
+        walk_node_at(&mut skip_one, &siblings),
+        VisitControl::Continue
+    );
     assert_eq!(skip_one.raw_seen, vec!["keep".to_string()]);
 
     struct BreakAfterStop {
@@ -302,7 +305,7 @@ fn visitor_continue_skip_children_and_break_semantics() {
         ],
     });
     let mut breaker = BreakAfterStop { names: Vec::new() };
-    assert_eq!(walk(&mut breaker, &tuple), VisitControl::Break);
+    assert_eq!(walk_node_at(&mut breaker, &tuple), VisitControl::Break);
     assert_eq!(breaker.names, vec!["first".to_string(), "stop".to_string()]);
 }
 
@@ -387,7 +390,7 @@ fn visitor_follows_source_field_order() {
 
     let mut visitor = OrderVisitor::default();
     assert_eq!(
-        walk(&mut visitor, &OperationNode::CreateTableNode(create_table)),
+        walk_node_at(&mut visitor, &OperationNode::CreateTableNode(create_table)),
         VisitControl::Continue
     );
     assert_eq!(

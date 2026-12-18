@@ -4,7 +4,7 @@ use crate::node::{
     ColumnNode, OperationNode, RawNode,
     common::walk_raw,
     reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,7 +37,7 @@ pub(crate) fn walk_alter_column<V: OperationNodeVisitor + ?Sized>(
         return VisitControl::Break;
     }
     if let Some(child) = &node.data_type
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }
@@ -47,7 +47,7 @@ pub(crate) fn walk_alter_column<V: OperationNodeVisitor + ?Sized>(
         return VisitControl::Break;
     }
     if let Some(child) = &node.set_default
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }

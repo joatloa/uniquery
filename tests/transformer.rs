@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use uniquery::node::{
     transformer::OperationNodeTransformer,
-    visitor::{OperationNodeVisitor, VisitControl, walk},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
     *,
 };
 
@@ -54,7 +54,7 @@ impl OperationNodeVisitor for NameCollector {
 
 fn identifier_names(node: &OperationNode) -> Vec<String> {
     let mut collector = NameCollector::default();
-    assert_eq!(walk(&mut collector, node), VisitControl::Continue);
+    assert_eq!(walk_node_at(&mut collector, node), VisitControl::Continue);
     collector.names
 }
 

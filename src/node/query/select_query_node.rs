@@ -9,7 +9,7 @@ use crate::node::{
         walk_offset, walk_order_by, walk_select_modifier, walk_selection, walk_set_operation,
         walk_top, walk_where, walk_with,
     },
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,7 +62,7 @@ pub(crate) fn walk_select_query<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.distinct_on {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

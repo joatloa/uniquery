@@ -6,7 +6,7 @@ use crate::node::{
     reference::walk_column,
     schema::{walk_check_constraint, walk_generated, walk_references},
     value::walk_default_value,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,7 +47,7 @@ pub(crate) fn walk_column_definition<V: OperationNodeVisitor + ?Sized>(
     if let VisitControl::Break = walk_column(visitor, &node.column) {
         return VisitControl::Break;
     }
-    if let VisitControl::Break = walk_operation_node_at(visitor, node.data_type.as_ref()) {
+    if let VisitControl::Break = walk_node_at(visitor, node.data_type.as_ref()) {
         return VisitControl::Break;
     }
     if let Some(child) = &node.references
@@ -72,14 +72,14 @@ pub(crate) fn walk_column_definition<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.front_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }
     }
     if let Some(children) = &node.end_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

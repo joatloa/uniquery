@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_list_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,10 +25,8 @@ pub(crate) fn walk_list<V: OperationNodeVisitor + ?Sized>(
         VisitControl::SkipChildren => return VisitControl::Continue,
         VisitControl::Continue => {}
     }
-    for child in &node.items {
-        if let VisitControl::Break = walk_operation_node_at(visitor, child) {
-            return VisitControl::Break;
-        }
+    if let VisitControl::Break = walk_list_at(visitor, &node.items) {
+        return VisitControl::Break;
     }
     VisitControl::Continue
 }

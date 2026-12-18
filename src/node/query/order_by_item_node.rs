@@ -3,7 +3,7 @@
 use crate::node::{
     CollateNode, NullsOrder, OperationNode,
     expression::walk_collate,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,11 +29,11 @@ pub(crate) fn walk_order_by_item<V: OperationNodeVisitor + ?Sized>(
         VisitControl::SkipChildren => return VisitControl::Continue,
         VisitControl::Continue => {}
     }
-    if let VisitControl::Break = walk_operation_node_at(visitor, node.order_by.as_ref()) {
+    if let VisitControl::Break = walk_node_at(visitor, node.order_by.as_ref()) {
         return VisitControl::Break;
     }
     if let Some(child) = &node.direction
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }

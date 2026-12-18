@@ -1,4 +1,4 @@
-use uniquery::node::visitor::{OperationNodeVisitor, VisitControl, walk};
+use uniquery::node::visitor::{OperationNodeVisitor, VisitControl, walk_node_at};
 use uniquery::node::*;
 
 // -------------------- Result --------------------
@@ -32,7 +32,7 @@ pub struct SqliteVisitor {
 
 impl SqliteVisitor {
     pub fn compile(mut self, root: &OperationNode) -> Result<CompiledQuery, SqliteCompileError> {
-        let control = walk(&mut self, root);
+        let control = walk_node_at(&mut self, root);
 
         if control == VisitControl::Break && self.error.is_none() {
             self.error = Some("SQLite compilation stopped unexpectedly".into());
@@ -64,7 +64,7 @@ impl SqliteVisitor {
 
     fn emit_op(&mut self, node: &OperationNode) {
         if self.error.is_none() {
-            let _ = walk(self, node);
+            let _ = walk_node_at(self, node);
         }
     }
 
@@ -87,17 +87,6 @@ impl SqliteVisitor {
             self.emit(node);
         }
     }
-
-    fn identifier(&mut self, name: &str) {
-        self.push("\"");
-        self.push(&name.replace('"', "\"\""));
-        self.push("\"");
-    }
-
-    fn emit_sql_value(&mut self, value: &SqlValue) {
-        self.parameters.push(value.clone());
-        self.push("?");
-    }
 }
 
 fn foreign_action(action: OnModifyForeignAction) -> &'static str {
@@ -112,7 +101,9 @@ fn foreign_action(action: OnModifyForeignAction) -> &'static str {
 
 impl OperationNodeVisitor for SqliteVisitor {
     fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
-        self.identifier(&node.name);
+        self.push("\"");
+        self.push(&node.name.replace('"', "\"\""));
+        self.push("\"");
         VisitControl::SkipChildren
     }
     fn visit_schemable_identifier(&mut self, node: &SchemableIdentifierNode) -> VisitControl {
@@ -184,7 +175,8 @@ impl OperationNodeVisitor for SqliteVisitor {
                 }
             }
         } else {
-            self.emit_sql_value(&node.value);
+            self.parameters.push(node.value.clone());
+            self.push("?");
         }
         VisitControl::SkipChildren
     }
@@ -200,7 +192,8 @@ impl OperationNodeVisitor for SqliteVisitor {
             if i > 0 {
                 self.push(", ");
             }
-            self.emit_sql_value(value);
+            self.parameters.push(value.clone());
+            self.push("?");
         }
         self.push(")");
         VisitControl::SkipChildren

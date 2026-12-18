@@ -2,7 +2,7 @@
 
 use crate::node::{
     ExplainFormat, OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,7 +27,7 @@ pub(crate) fn walk_explain<V: OperationNodeVisitor + ?Sized>(
         VisitControl::Continue => {}
     }
     if let Some(child) = &node.options
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }

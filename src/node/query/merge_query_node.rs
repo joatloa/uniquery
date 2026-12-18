@@ -5,7 +5,7 @@ use crate::node::{
     WithNode,
     expression::walk_when,
     query::{walk_join, walk_merge_target, walk_output, walk_returning, walk_top, walk_with},
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,7 +72,7 @@ pub(crate) fn walk_merge_query<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.end_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode, SetOperator,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,7 +27,7 @@ pub(crate) fn walk_set_operation<V: OperationNodeVisitor + ?Sized>(
         VisitControl::SkipChildren => return VisitControl::Continue,
         VisitControl::Continue => {}
     }
-    if let VisitControl::Break = walk_operation_node_at(visitor, node.expression.as_ref()) {
+    if let VisitControl::Break = walk_node_at(visitor, node.expression.as_ref()) {
         return VisitControl::Break;
     }
     VisitControl::Continue

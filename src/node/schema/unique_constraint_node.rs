@@ -3,7 +3,7 @@
 use crate::node::{
     IdentifierNode, OperationNode,
     identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +31,7 @@ pub(crate) fn walk_unique_constraint<V: OperationNodeVisitor + ?Sized>(
         VisitControl::Continue => {}
     }
     for child in &node.columns {
-        if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+        if let VisitControl::Break = walk_node_at(visitor, child) {
             return VisitControl::Break;
         }
     }

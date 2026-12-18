@@ -3,7 +3,7 @@
 use crate::node::{
     JoinType, OnNode, OperationNode,
     query::walk_on,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,7 +28,7 @@ pub(crate) fn walk_join<V: OperationNodeVisitor + ?Sized>(
         VisitControl::SkipChildren => return VisitControl::Continue,
         VisitControl::Continue => {}
     }
-    if let VisitControl::Break = walk_operation_node_at(visitor, node.table.as_ref()) {
+    if let VisitControl::Break = walk_node_at(visitor, node.table.as_ref()) {
         return VisitControl::Break;
     }
     if let Some(child) = &node.on

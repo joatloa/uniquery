@@ -8,7 +8,7 @@ use crate::node::{
         walk_returning, walk_top, walk_with,
     },
     reference::{walk_column, walk_table},
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,7 +57,7 @@ pub(crate) fn walk_insert_query<V: OperationNodeVisitor + ?Sized>(
         }
     }
     if let Some(child) = &node.values
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }
@@ -93,7 +93,7 @@ pub(crate) fn walk_insert_query<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.end_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }

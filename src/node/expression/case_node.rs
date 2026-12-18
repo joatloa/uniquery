@@ -3,7 +3,7 @@
 use crate::node::{
     OperationNode, WhenNode,
     expression::walk_when,
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,7 +30,7 @@ pub(crate) fn walk_case<V: OperationNodeVisitor + ?Sized>(
         VisitControl::Continue => {}
     }
     if let Some(child) = &node.value
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }
@@ -42,7 +42,7 @@ pub(crate) fn walk_case<V: OperationNodeVisitor + ?Sized>(
         }
     }
     if let Some(child) = &node.else_result
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }

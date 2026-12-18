@@ -4,7 +4,7 @@ use crate::node::{
     AddIndexNode, ColumnDefinitionNode, ConstraintNode, OnCommitAction, OperationNode, TableNode,
     reference::walk_table,
     schema::{walk_add_index, walk_column_definition, walk_constraint},
-    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,20 +60,20 @@ pub(crate) fn walk_create_table<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(children) = &node.front_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }
     }
     if let Some(children) = &node.end_modifiers {
         for child in children {
-            if let VisitControl::Break = walk_operation_node_at(visitor, child) {
+            if let VisitControl::Break = walk_node_at(visitor, child) {
                 return VisitControl::Break;
             }
         }
     }
     if let Some(child) = &node.select_query
-        && let VisitControl::Break = walk_operation_node_at(visitor, child.as_ref())
+        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
     {
         return VisitControl::Break;
     }

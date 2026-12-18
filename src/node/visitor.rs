@@ -534,18 +534,10 @@ pub trait OperationNodeVisitor {
     }
 }
 
-/// Starts a deterministic, borrowing traversal of `root`.
+/// Starts a deterministic, borrowing traversal of a single node.
 ///
-/// Returns `VisitControl::Break` if traversal was terminated early; otherwise
-/// returns `VisitControl::Continue`.
-pub fn walk<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    root: &OperationNode,
-) -> VisitControl {
-    walk_operation_node_at(visitor, root)
-}
-
-pub(crate) fn walk_operation_node_at<V: OperationNodeVisitor + ?Sized>(
+/// Returns `VisitControl::Break` if traversal was terminated early.
+pub fn walk_node_at<V: OperationNodeVisitor + ?Sized>(
     visitor: &mut V,
     node: &OperationNode,
 ) -> VisitControl {
@@ -657,4 +649,20 @@ pub(crate) fn walk_operation_node_at<V: OperationNodeVisitor + ?Sized>(
         OperationNode::AddValueNode(node) => walk_add_value(visitor, node),
         OperationNode::RenameValueNode(node) => walk_rename_value(visitor, node),
     }
+}
+
+/// Starts a deterministic, borrowing traversal of a list of nodes.
+///
+/// Returns `VisitControl::Break` if traversal was terminated early.
+pub fn walk_list_at<V: OperationNodeVisitor + ?Sized>(
+    visitor: &mut V,
+    nodes: &[OperationNode],
+) -> VisitControl {
+    for node in nodes {
+        if walk_node_at(visitor, node) == VisitControl::Break {
+            return VisitControl::Break;
+        }
+    }
+
+    VisitControl::Continue
 }
