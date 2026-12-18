@@ -1,0 +1,11 @@
+[package]
+name = "uniquery-sqlx-sqlite"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+uniquery = { path = "../.." }
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+futures-util = "0.3"
