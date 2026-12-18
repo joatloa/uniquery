@@ -1,15 +1,10 @@
-[workspace]
-resolver = "2"
-members = [
-    "crates/uniquery",
-    "crates/uniquery_macros",
-]
-
-[workspace.package]
+[package]
+name = "uniquery"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 authors = ["joatloa"]
 license = "MIT"
 repository = "https://github.com/joatloa/uniquery"
 
-[workspace.dependencies]
+[dependencies]
