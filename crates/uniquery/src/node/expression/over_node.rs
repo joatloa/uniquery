@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `OverNode`.
 
-use crate::node::expression::walk_partition_by;
-use crate::node::query::walk_order_by;
-use crate::node::{OrderByNode, PartitionByNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, OrderByNode, PartitionByNode,
+    expression::walk_partition_by,
+    query::walk_order_by,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OverNode {

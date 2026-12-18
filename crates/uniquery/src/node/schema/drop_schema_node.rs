@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `DropSchemaNode`.
 
-use crate::node::IdentifierNode;
-use crate::node::identifier::walk_identifier;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    IdentifierNode, OperationNode,
+    identifier::walk_identifier,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropSchemaNode {

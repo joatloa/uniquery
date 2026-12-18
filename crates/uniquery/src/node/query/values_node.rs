@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `ValuesNode`.
 
-use crate::node::ValuesItemNode;
-use crate::node::query::walk_values_item;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, ValuesItemNode,
+    query::walk_values_item,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValuesNode {

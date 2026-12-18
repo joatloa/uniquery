@@ -6,15 +6,10 @@
 //! the standard child transformation before customizing can call the
 //! matching `default_transform_*` method explicitly.
 
-use super::OperationNode;
-use super::common::*;
-use super::expression::*;
-use super::identifier::*;
-use super::json::*;
-use super::query::*;
-use super::reference::*;
-use super::schema::*;
-use super::value::*;
+use super::{
+    OperationNode, common::*, expression::*, identifier::*, json::*, query::*, reference::*,
+    schema::*, value::*,
+};
 
 /// Typed, consuming transformer over all 100 node types.
 pub trait OperationNodeTransformer {

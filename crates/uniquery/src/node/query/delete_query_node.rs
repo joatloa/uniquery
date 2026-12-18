@@ -1,17 +1,14 @@
 //! Mirrors Kysely's `DeleteQueryNode`.
 
-use crate::node::query::{
-    walk_explain, walk_from, walk_join, walk_limit, walk_order_by, walk_output, walk_returning,
-    walk_top, walk_using, walk_where, walk_with,
-};
 use crate::node::{
-    ExplainNode, FromNode, JoinNode, LimitNode, OrderByNode, OutputNode, ReturningNode, TopNode,
-    UsingNode, WhereNode, WithNode,
+    ExplainNode, FromNode, JoinNode, LimitNode, OperationNode, OrderByNode, OutputNode,
+    ReturningNode, TopNode, UsingNode, WhereNode, WithNode,
+    query::{
+        walk_explain, walk_from, walk_join, walk_limit, walk_order_by, walk_output, walk_returning,
+        walk_top, walk_using, walk_where, walk_with,
+    },
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeleteQueryNode {

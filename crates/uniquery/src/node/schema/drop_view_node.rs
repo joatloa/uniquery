@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `DropViewNode`.
 
-use crate::node::SchemableIdentifierNode;
-use crate::node::identifier::walk_schemable_identifier;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SchemableIdentifierNode,
+    identifier::walk_schemable_identifier,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropViewNode {

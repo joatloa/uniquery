@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `SelectModifierNode`.
 
-use crate::node::SelectModifier;
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SelectModifier,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectModifierNode {

@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `WithNode`.
 
-use crate::node::CommonTableExpressionNode;
-use crate::node::query::walk_common_table_expression;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    CommonTableExpressionNode, OperationNode,
+    query::walk_common_table_expression,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WithNode {

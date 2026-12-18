@@ -1,13 +1,11 @@
 //! Mirrors Kysely's `AggregateFunctionNode`.
 
-use crate::node::expression::walk_over;
-use crate::node::query::{walk_order_by, walk_where};
-use crate::node::{OrderByNode, OverNode, WhereNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, OrderByNode, OverNode, WhereNode,
+    expression::walk_over,
+    query::{walk_order_by, walk_where},
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AggregateFunctionNode {

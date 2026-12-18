@@ -1,13 +1,12 @@
 //! Mirrors Kysely's `ForeignKeyConstraintNode`.
 
-use crate::node::identifier::walk_identifier;
-use crate::node::reference::walk_column;
-use crate::node::schema::walk_references;
-use crate::node::{ColumnNode, IdentifierNode, OnModifyForeignAction, ReferencesNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, IdentifierNode, OnModifyForeignAction, OperationNode, ReferencesNode,
+    identifier::walk_identifier,
+    reference::walk_column,
+    schema::walk_references,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ForeignKeyConstraintNode {

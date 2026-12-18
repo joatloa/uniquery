@@ -1,17 +1,14 @@
 //! Mirrors Kysely's `UpdateQueryNode`.
 
-use crate::node::query::{
-    walk_column_update, walk_explain, walk_from, walk_join, walk_limit, walk_order_by, walk_output,
-    walk_returning, walk_top, walk_where, walk_with,
-};
 use crate::node::{
-    ColumnUpdateNode, ExplainNode, FromNode, JoinNode, LimitNode, OrderByNode, OutputNode,
-    ReturningNode, TopNode, WhereNode, WithNode,
+    ColumnUpdateNode, ExplainNode, FromNode, JoinNode, LimitNode, OperationNode, OrderByNode,
+    OutputNode, ReturningNode, TopNode, WhereNode, WithNode,
+    query::{
+        walk_column_update, walk_explain, walk_from, walk_join, walk_limit, walk_order_by,
+        walk_output, walk_returning, walk_top, walk_where, walk_with,
+    },
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct UpdateQueryNode {

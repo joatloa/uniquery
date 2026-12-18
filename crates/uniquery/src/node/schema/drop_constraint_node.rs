@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `DropConstraintNode`.
 
-use crate::node::identifier::walk_identifier;
-use crate::node::{DropConstraintModifier, IdentifierNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    DropConstraintModifier, IdentifierNode, OperationNode,
+    identifier::walk_identifier,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropConstraintNode {

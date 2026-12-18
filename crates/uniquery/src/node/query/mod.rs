@@ -49,89 +49,43 @@ mod values_node;
 mod where_node;
 mod with_node;
 
-pub use self::column_update_node::ColumnUpdateNode;
-pub use self::common_table_expression_name_node::CommonTableExpressionNameNode;
-pub use self::common_table_expression_node::CommonTableExpressionNode;
-pub use self::delete_query_node::DeleteQueryNode;
-pub use self::explain_format::ExplainFormat;
-pub use self::explain_node::ExplainNode;
-pub use self::fetch_modifier::FetchModifier;
-pub use self::fetch_node::FetchNode;
-pub use self::from_node::FromNode;
-pub use self::group_by_item_node::GroupByItemNode;
-pub use self::group_by_node::GroupByNode;
-pub use self::having_node::HavingNode;
-pub use self::insert_query_node::InsertQueryNode;
-pub use self::join_node::JoinNode;
-pub use self::join_type::JoinType;
-pub use self::limit_node::LimitNode;
-pub use self::matched_node::MatchedNode;
-pub use self::merge_query_node::MergeQueryNode;
-pub use self::merge_target_node::MergeTargetNode;
-pub use self::nulls_order::NullsOrder;
-pub use self::numeric_literal::NumericLiteral;
-pub use self::offset_node::OffsetNode;
-pub use self::on_conflict_node::OnConflictNode;
-pub use self::on_duplicate_key_node::OnDuplicateKeyNode;
-pub use self::on_node::OnNode;
-pub use self::or_action_node::OrActionNode;
-pub use self::order_by_item_node::OrderByItemNode;
-pub use self::order_by_node::OrderByNode;
-pub use self::output_node::OutputNode;
-pub use self::returning_node::ReturningNode;
-pub use self::select_all_node::SelectAllNode;
-pub use self::select_modifier::SelectModifier;
-pub use self::select_modifier_node::SelectModifierNode;
-pub use self::select_query_node::SelectQueryNode;
-pub use self::selection_expression_node::SelectionExpressionNode;
-pub use self::selection_node::SelectionNode;
-pub use self::set_operation_node::SetOperationNode;
-pub use self::set_operator::SetOperator;
-pub use self::top_modifier::TopModifier;
-pub use self::top_node::TopNode;
-pub use self::update_query_node::UpdateQueryNode;
-pub use self::using_node::UsingNode;
-pub use self::values_item_node::ValuesItemNode;
-pub use self::values_node::ValuesNode;
-pub use self::where_node::WhereNode;
-pub use self::with_node::WithNode;
-
 // Node-specific traversal implementations.
 pub(crate) use self::column_update_node::walk_column_update;
-pub(crate) use self::common_table_expression_name_node::walk_common_table_expression_name;
-pub(crate) use self::common_table_expression_node::walk_common_table_expression;
-pub(crate) use self::delete_query_node::walk_delete_query;
-pub(crate) use self::explain_node::walk_explain;
-pub(crate) use self::fetch_node::walk_fetch;
-pub(crate) use self::from_node::walk_from;
-pub(crate) use self::group_by_item_node::walk_group_by_item;
-pub(crate) use self::group_by_node::walk_group_by;
-pub(crate) use self::having_node::walk_having;
-pub(crate) use self::insert_query_node::walk_insert_query;
-pub(crate) use self::join_node::walk_join;
-pub(crate) use self::limit_node::walk_limit;
-pub(crate) use self::matched_node::walk_matched;
-pub(crate) use self::merge_query_node::walk_merge_query;
-pub(crate) use self::merge_target_node::walk_merge_target;
-pub(crate) use self::offset_node::walk_offset;
-pub(crate) use self::on_conflict_node::walk_on_conflict;
-pub(crate) use self::on_duplicate_key_node::walk_on_duplicate_key;
-pub(crate) use self::on_node::walk_on;
-pub(crate) use self::or_action_node::walk_or_action;
-pub(crate) use self::order_by_item_node::walk_order_by_item;
-pub(crate) use self::order_by_node::walk_order_by;
-pub(crate) use self::output_node::walk_output;
-pub(crate) use self::returning_node::walk_returning;
-pub(crate) use self::select_all_node::walk_select_all;
-pub(crate) use self::select_modifier_node::walk_select_modifier;
-pub(crate) use self::select_query_node::walk_select_query;
-pub(crate) use self::selection_expression_node::walk_selection_expression;
-pub(crate) use self::selection_node::walk_selection;
-pub(crate) use self::set_operation_node::walk_set_operation;
-pub(crate) use self::top_node::walk_top;
-pub(crate) use self::update_query_node::walk_update_query;
-pub(crate) use self::using_node::walk_using;
-pub(crate) use self::values_item_node::walk_values_item;
-pub(crate) use self::values_node::walk_values;
-pub(crate) use self::where_node::walk_where;
-pub(crate) use self::with_node::walk_with;
+pub use self::{
+    column_update_node::ColumnUpdateNode,
+    common_table_expression_name_node::CommonTableExpressionNameNode,
+    common_table_expression_node::CommonTableExpressionNode, delete_query_node::DeleteQueryNode,
+    explain_format::ExplainFormat, explain_node::ExplainNode, fetch_modifier::FetchModifier,
+    fetch_node::FetchNode, from_node::FromNode, group_by_item_node::GroupByItemNode,
+    group_by_node::GroupByNode, having_node::HavingNode, insert_query_node::InsertQueryNode,
+    join_node::JoinNode, join_type::JoinType, limit_node::LimitNode, matched_node::MatchedNode,
+    merge_query_node::MergeQueryNode, merge_target_node::MergeTargetNode, nulls_order::NullsOrder,
+    numeric_literal::NumericLiteral, offset_node::OffsetNode, on_conflict_node::OnConflictNode,
+    on_duplicate_key_node::OnDuplicateKeyNode, on_node::OnNode, or_action_node::OrActionNode,
+    order_by_item_node::OrderByItemNode, order_by_node::OrderByNode, output_node::OutputNode,
+    returning_node::ReturningNode, select_all_node::SelectAllNode, select_modifier::SelectModifier,
+    select_modifier_node::SelectModifierNode, select_query_node::SelectQueryNode,
+    selection_expression_node::SelectionExpressionNode, selection_node::SelectionNode,
+    set_operation_node::SetOperationNode, set_operator::SetOperator, top_modifier::TopModifier,
+    top_node::TopNode, update_query_node::UpdateQueryNode, using_node::UsingNode,
+    values_item_node::ValuesItemNode, values_node::ValuesNode, where_node::WhereNode,
+    with_node::WithNode,
+};
+pub(crate) use self::{
+    common_table_expression_name_node::walk_common_table_expression_name,
+    common_table_expression_node::walk_common_table_expression,
+    delete_query_node::walk_delete_query, explain_node::walk_explain, fetch_node::walk_fetch,
+    from_node::walk_from, group_by_item_node::walk_group_by_item, group_by_node::walk_group_by,
+    having_node::walk_having, insert_query_node::walk_insert_query, join_node::walk_join,
+    limit_node::walk_limit, matched_node::walk_matched, merge_query_node::walk_merge_query,
+    merge_target_node::walk_merge_target, offset_node::walk_offset,
+    on_conflict_node::walk_on_conflict, on_duplicate_key_node::walk_on_duplicate_key,
+    on_node::walk_on, or_action_node::walk_or_action, order_by_item_node::walk_order_by_item,
+    order_by_node::walk_order_by, output_node::walk_output, returning_node::walk_returning,
+    select_all_node::walk_select_all, select_modifier_node::walk_select_modifier,
+    select_query_node::walk_select_query, selection_expression_node::walk_selection_expression,
+    selection_node::walk_selection, set_operation_node::walk_set_operation, top_node::walk_top,
+    update_query_node::walk_update_query, using_node::walk_using,
+    values_item_node::walk_values_item, values_node::walk_values, where_node::walk_where,
+    with_node::walk_with,
+};

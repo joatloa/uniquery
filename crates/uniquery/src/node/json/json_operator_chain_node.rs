@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `JSONOperatorChainNode`.
 
-use crate::node::expression::walk_operator;
-use crate::node::value::walk_value;
-use crate::node::{OperatorNode, ValueNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, OperatorNode, ValueNode,
+    expression::walk_operator,
+    value::walk_value,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONOperatorChainNode {

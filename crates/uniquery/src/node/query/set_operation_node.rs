@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `SetOperationNode`.
 
-use crate::node::SetOperator;
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SetOperator,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SetOperationNode {

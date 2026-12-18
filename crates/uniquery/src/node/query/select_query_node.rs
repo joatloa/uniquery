@@ -1,18 +1,16 @@
 //! Mirrors Kysely's `SelectQueryNode`.
 
-use crate::node::query::{
-    walk_explain, walk_fetch, walk_from, walk_group_by, walk_having, walk_join, walk_limit,
-    walk_offset, walk_order_by, walk_select_modifier, walk_selection, walk_set_operation, walk_top,
-    walk_where, walk_with,
-};
 use crate::node::{
     ExplainNode, FetchNode, FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode,
-    OrderByNode, SelectModifierNode, SelectionNode, SetOperationNode, TopNode, WhereNode, WithNode,
+    OperationNode, OrderByNode, SelectModifierNode, SelectionNode, SetOperationNode, TopNode,
+    WhereNode, WithNode,
+    query::{
+        walk_explain, walk_fetch, walk_from, walk_group_by, walk_having, walk_join, walk_limit,
+        walk_offset, walk_order_by, walk_select_modifier, walk_selection, walk_set_operation,
+        walk_top, walk_where, walk_with,
+    },
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectQueryNode {

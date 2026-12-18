@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `JSONReferenceNode`.
 
-use crate::node::json::walk_json_traversal;
-use crate::node::reference::walk_reference;
-use crate::node::{JsonTraversalNode, ReferenceNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    JsonTraversalNode, OperationNode, ReferenceNode,
+    json::walk_json_traversal,
+    reference::walk_reference,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONReferenceNode {

@@ -1,10 +1,11 @@
 //! Mirrors Kysely's `ReferenceColumnNode` union type.
 
-use crate::node::query::walk_select_all;
-use crate::node::reference::walk_column;
-use crate::node::{ColumnNode, SelectAllNode};
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, SelectAllNode,
+    query::walk_select_all,
+    reference::walk_column,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::enum_variant_names, clippy::large_enum_variant)]

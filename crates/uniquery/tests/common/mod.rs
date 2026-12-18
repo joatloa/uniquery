@@ -1,8 +1,7 @@
 //! Shared helpers for the integration tests.
 #![allow(dead_code)]
 
-use uniquery::node::transformer::OperationNodeTransformer;
-use uniquery::node::*;
+use uniquery::node::{transformer::OperationNodeTransformer, *};
 
 /// Builds an identifier node for `name`.
 pub fn identifier(name: &str) -> IdentifierNode {

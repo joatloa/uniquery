@@ -1,13 +1,12 @@
 //! Mirrors Kysely's `CreateViewNode`.
 
-use crate::node::identifier::walk_schemable_identifier;
-use crate::node::reference::walk_column;
-use crate::node::schema::walk_create_view_as;
-use crate::node::{ColumnNode, CreateViewAsNode, SchemableIdentifierNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, CreateViewAsNode, OperationNode, SchemableIdentifierNode,
+    identifier::walk_schemable_identifier,
+    reference::walk_column,
+    schema::walk_create_view_as,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateViewNode {

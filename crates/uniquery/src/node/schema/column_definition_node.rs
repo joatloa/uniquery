@@ -1,16 +1,13 @@
 //! Mirrors Kysely's `ColumnDefinitionNode`.
 
-use crate::node::reference::walk_column;
-use crate::node::schema::{walk_check_constraint, walk_generated, walk_references};
-use crate::node::value::walk_default_value;
 use crate::node::{
-    CheckConstraintNode, ColumnNode, DefaultValueNode, GeneratedNode, ReferencesNode,
+    CheckConstraintNode, ColumnNode, DefaultValueNode, GeneratedNode, OperationNode,
+    ReferencesNode,
+    reference::walk_column,
+    schema::{walk_check_constraint, walk_generated, walk_references},
+    value::walk_default_value,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnDefinitionNode {

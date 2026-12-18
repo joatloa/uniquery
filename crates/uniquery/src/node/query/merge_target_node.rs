@@ -1,10 +1,11 @@
 //! Mirrors Kysely's `MergeTargetNode` union type.
 
-use crate::node::common::walk_alias;
-use crate::node::reference::walk_table;
-use crate::node::{AliasNode, TableNode};
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    AliasNode, TableNode,
+    common::walk_alias,
+    reference::walk_table,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::enum_variant_names, clippy::large_enum_variant)]

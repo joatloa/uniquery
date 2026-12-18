@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `DropTableNode`.
 
-use crate::node::TableNode;
-use crate::node::reference::walk_table;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, TableNode,
+    reference::walk_table,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropTableNode {

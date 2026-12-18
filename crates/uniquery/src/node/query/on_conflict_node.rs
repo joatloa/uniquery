@@ -1,14 +1,12 @@
 //! Mirrors Kysely's `OnConflictNode`.
 
-use crate::node::identifier::walk_identifier;
-use crate::node::query::{walk_column_update, walk_where};
-use crate::node::reference::walk_column;
-use crate::node::{ColumnNode, ColumnUpdateNode, IdentifierNode, WhereNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, ColumnUpdateNode, IdentifierNode, OperationNode, WhereNode,
+    identifier::walk_identifier,
+    query::{walk_column_update, walk_where},
+    reference::walk_column,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnConflictNode {

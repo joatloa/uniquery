@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `AddConstraintNode`.
 
-use crate::node::ConstraintNode;
-use crate::node::schema::walk_constraint;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ConstraintNode, OperationNode,
+    schema::walk_constraint,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AddConstraintNode {

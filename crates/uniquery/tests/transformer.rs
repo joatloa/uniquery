@@ -3,9 +3,11 @@
 mod common;
 
 use common::*;
-use uniquery::node::transformer::OperationNodeTransformer;
-use uniquery::node::visitor::{OperationNodeVisitor, VisitControl, walk};
-use uniquery::node::*;
+use uniquery::node::{
+    transformer::OperationNodeTransformer,
+    visitor::{OperationNodeVisitor, VisitControl, walk},
+    *,
+};
 
 struct SuffixTransformer;
 

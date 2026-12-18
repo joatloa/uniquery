@@ -1,13 +1,13 @@
 //! Mirrors Kysely's `AlterTableColumnAlterationNode` union type.
 
-use crate::node::schema::{
-    walk_add_column, walk_alter_column, walk_drop_column, walk_modify_column, walk_rename_column,
-};
 use crate::node::{
     AddColumnNode, AlterColumnNode, DropColumnNode, ModifyColumnNode, RenameColumnNode,
+    schema::{
+        walk_add_column, walk_alter_column, walk_drop_column, walk_modify_column,
+        walk_rename_column,
+    },
+    visitor::{OperationNodeVisitor, VisitControl},
 };
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::enum_variant_names, clippy::large_enum_variant)]

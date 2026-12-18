@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `DropIndexNode`.
 
-use crate::node::identifier::walk_schemable_identifier;
-use crate::node::reference::walk_table;
-use crate::node::{SchemableIdentifierNode, TableNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SchemableIdentifierNode, TableNode,
+    identifier::walk_schemable_identifier,
+    reference::walk_table,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropIndexNode {

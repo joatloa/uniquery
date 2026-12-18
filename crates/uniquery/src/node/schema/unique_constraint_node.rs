@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `UniqueConstraintNode`.
 
-use crate::node::IdentifierNode;
-use crate::node::OperationNode;
-use crate::node::identifier::walk_identifier;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    IdentifierNode, OperationNode,
+    identifier::walk_identifier,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct UniqueConstraintNode {

@@ -1,17 +1,12 @@
 //! Mirrors Kysely's `MergeQueryNode`.
 
-use crate::node::expression::walk_when;
-use crate::node::query::{
-    walk_join, walk_merge_target, walk_output, walk_returning, walk_top, walk_with,
-};
 use crate::node::{
-    JoinNode, MergeTargetNode, OutputNode, ReturningNode, TopNode, WhenNode, WithNode,
+    JoinNode, MergeTargetNode, OperationNode, OutputNode, ReturningNode, TopNode, WhenNode,
+    WithNode,
+    expression::walk_when,
+    query::{walk_join, walk_merge_target, walk_output, walk_returning, walk_top, walk_with},
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MergeQueryNode {

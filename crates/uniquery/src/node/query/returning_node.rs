@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `ReturningNode`.
 
-use crate::node::SelectionNode;
-use crate::node::query::walk_selection;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SelectionNode,
+    query::walk_selection,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReturningNode {

@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `JoinNode`.
 
-use crate::node::query::walk_on;
-use crate::node::{JoinType, OnNode};
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    JoinType, OnNode, OperationNode,
+    query::walk_on,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JoinNode {

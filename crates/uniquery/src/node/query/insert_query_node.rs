@@ -1,19 +1,15 @@
 //! Mirrors Kysely's `InsertQueryNode`.
 
-use crate::node::query::{
-    walk_explain, walk_on_conflict, walk_on_duplicate_key, walk_or_action, walk_output,
-    walk_returning, walk_top, walk_with,
-};
-use crate::node::reference::{walk_column, walk_table};
 use crate::node::{
-    ColumnNode, ExplainNode, OnConflictNode, OnDuplicateKeyNode, OrActionNode, OutputNode,
-    ReturningNode, TableNode, TopNode, WithNode,
+    ColumnNode, ExplainNode, OnConflictNode, OnDuplicateKeyNode, OperationNode, OrActionNode,
+    OutputNode, ReturningNode, TableNode, TopNode, WithNode,
+    query::{
+        walk_explain, walk_on_conflict, walk_on_duplicate_key, walk_or_action, walk_output,
+        walk_returning, walk_top, walk_with,
+    },
+    reference::{walk_column, walk_table},
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
 };
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct InsertQueryNode {

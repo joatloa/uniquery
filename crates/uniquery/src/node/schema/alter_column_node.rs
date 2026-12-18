@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `AlterColumnNode`.
 
-use crate::node::OperationNode;
-use crate::node::common::walk_raw;
-use crate::node::reference::walk_column;
-use crate::node::{ColumnNode, RawNode};
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, OperationNode, RawNode,
+    common::walk_raw,
+    reference::walk_column,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlterColumnNode {

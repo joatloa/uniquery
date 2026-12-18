@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `GroupByNode`.
 
-use crate::node::GroupByItemNode;
-use crate::node::query::walk_group_by_item;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    GroupByItemNode, OperationNode,
+    query::walk_group_by_item,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupByNode {

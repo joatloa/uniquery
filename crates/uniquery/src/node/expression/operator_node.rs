@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `OperatorNode`.
 
-use crate::node::Operator;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, Operator,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OperatorNode {

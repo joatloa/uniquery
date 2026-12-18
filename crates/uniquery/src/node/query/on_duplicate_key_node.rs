@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `OnDuplicateKeyNode`.
 
-use crate::node::ColumnUpdateNode;
-use crate::node::query::walk_column_update;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnUpdateNode, OperationNode,
+    query::walk_column_update,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnDuplicateKeyNode {

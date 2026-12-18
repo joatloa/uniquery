@@ -1,12 +1,10 @@
 //! Mirrors Kysely's `OrderByItemNode`.
 
-use crate::node::expression::walk_collate;
-use crate::node::{CollateNode, NullsOrder};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    CollateNode, NullsOrder, OperationNode,
+    expression::walk_collate,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OrderByItemNode {

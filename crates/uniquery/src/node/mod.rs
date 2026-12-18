@@ -18,14 +18,9 @@ pub mod root;
 pub mod transformer;
 pub mod visitor;
 
-pub use self::common::*;
-pub use self::expression::*;
-pub use self::identifier::*;
-pub use self::json::*;
-pub use self::query::*;
-pub use self::reference::*;
-pub use self::schema::*;
-pub use self::value::*;
+pub use self::{
+    common::*, expression::*, identifier::*, json::*, query::*, reference::*, schema::*, value::*,
+};
 
 /// The single flat enum containing all 100 Kysely operation-node variants.
 #[derive(Debug, Clone, PartialEq)]

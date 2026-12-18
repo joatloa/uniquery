@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `RenameColumnNode`.
 
-use crate::node::ColumnNode;
-use crate::node::reference::walk_column;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, OperationNode,
+    reference::walk_column,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenameColumnNode {

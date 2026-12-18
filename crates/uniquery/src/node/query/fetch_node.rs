@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `FetchNode`.
 
-use crate::node::value::walk_value;
-use crate::node::{FetchModifier, ValueNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    FetchModifier, OperationNode, ValueNode,
+    value::walk_value,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FetchNode {

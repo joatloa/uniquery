@@ -3,8 +3,10 @@
 mod common;
 
 use common::*;
-use uniquery::node::visitor::{OperationNodeVisitor, VisitControl, walk};
-use uniquery::node::*;
+use uniquery::node::{
+    visitor::{OperationNodeVisitor, VisitControl, walk},
+    *,
+};
 
 #[test]
 fn visitor_recursively_visits_nested_nodes() {

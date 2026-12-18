@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `ValueNode`.
 
-use crate::node::SqlValue;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SqlValue,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValueNode {

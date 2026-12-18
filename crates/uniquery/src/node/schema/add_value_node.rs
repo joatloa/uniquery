@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `AddValueNode`.
 
-use crate::node::ValueNode;
-use crate::node::value::walk_value;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, ValueNode,
+    value::walk_value,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AddValueNode {

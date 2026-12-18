@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `JSONPathLegNode`.
 
-use crate::node::{JsonPathLegType, JsonPathLegValue};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    JsonPathLegType, JsonPathLegValue, OperationNode,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONPathLegNode {

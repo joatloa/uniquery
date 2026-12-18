@@ -1,14 +1,13 @@
 //! Mirrors Kysely's `ConstraintNode` union type.
 
-use crate::node::schema::{
-    walk_check_constraint, walk_foreign_key_constraint, walk_primary_key_constraint,
-    walk_unique_constraint,
-};
 use crate::node::{
     CheckConstraintNode, ForeignKeyConstraintNode, PrimaryKeyConstraintNode, UniqueConstraintNode,
+    schema::{
+        walk_check_constraint, walk_foreign_key_constraint, walk_primary_key_constraint,
+        walk_unique_constraint,
+    },
+    visitor::{OperationNodeVisitor, VisitControl},
 };
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::enum_variant_names, clippy::large_enum_variant)]

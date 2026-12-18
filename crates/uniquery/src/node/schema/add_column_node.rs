@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `AddColumnNode`.
 
-use crate::node::ColumnDefinitionNode;
-use crate::node::schema::walk_column_definition;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnDefinitionNode, OperationNode,
+    schema::walk_column_definition,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AddColumnNode {

@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `ReferencesNode`.
 
-use crate::node::reference::{walk_column, walk_table};
-use crate::node::{ColumnNode, OnModifyForeignAction, TableNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, OnModifyForeignAction, OperationNode, TableNode,
+    reference::{walk_column, walk_table},
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferencesNode {

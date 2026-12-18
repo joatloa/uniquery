@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `CaseNode`.
 
-use crate::node::WhenNode;
-use crate::node::expression::walk_when;
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, WhenNode,
+    expression::walk_when,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CaseNode {

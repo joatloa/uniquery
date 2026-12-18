@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `AlterTypeNode`.
 
-use crate::node::identifier::{walk_identifier, walk_schemable_identifier};
-use crate::node::schema::{walk_add_value, walk_rename_value};
-use crate::node::{AddValueNode, IdentifierNode, RenameValueNode, SchemableIdentifierNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    AddValueNode, IdentifierNode, OperationNode, RenameValueNode, SchemableIdentifierNode,
+    identifier::{walk_identifier, walk_schemable_identifier},
+    schema::{walk_add_value, walk_rename_value},
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlterTypeNode {

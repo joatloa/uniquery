@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `JSONPathNode`.
 
-use crate::node::expression::walk_operator;
-use crate::node::json::walk_json_path_leg;
-use crate::node::{JSONPathLegNode, OperatorNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    JSONPathLegNode, OperationNode, OperatorNode,
+    expression::walk_operator,
+    json::walk_json_path_leg,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONPathNode {

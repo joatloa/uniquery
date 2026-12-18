@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `CreateTypeNode`.
 
-use crate::node::identifier::walk_schemable_identifier;
-use crate::node::value::walk_value_list;
-use crate::node::{SchemableIdentifierNode, ValueListNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SchemableIdentifierNode, ValueListNode,
+    identifier::walk_schemable_identifier,
+    value::walk_value_list,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateTypeNode {

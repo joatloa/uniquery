@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `PartitionByNode`.
 
-use crate::node::PartitionByItemNode;
-use crate::node::expression::walk_partition_by_item;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, PartitionByItemNode,
+    expression::walk_partition_by_item,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionByNode {

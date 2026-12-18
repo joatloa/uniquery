@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `PrimaryKeyConstraintNode`.
 
-use crate::node::identifier::walk_identifier;
-use crate::node::reference::walk_column;
-use crate::node::{ColumnNode, IdentifierNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnNode, IdentifierNode, OperationNode,
+    identifier::walk_identifier,
+    reference::walk_column,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrimaryKeyConstraintNode {

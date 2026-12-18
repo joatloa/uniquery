@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `DataTypeNode`.
 
-use crate::node::ColumnDataType;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    ColumnDataType, OperationNode,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DataTypeNode {

@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `SelectionNode`.
 
-use crate::node::SelectionExpressionNode;
-use crate::node::query::walk_selection_expression;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SelectionExpressionNode,
+    query::walk_selection_expression,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectionNode {

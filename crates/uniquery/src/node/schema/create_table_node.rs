@@ -1,13 +1,11 @@
 //! Mirrors Kysely's `CreateTableNode`.
 
-use crate::node::reference::walk_table;
-use crate::node::schema::{walk_add_index, walk_column_definition, walk_constraint};
-use crate::node::{AddIndexNode, ColumnDefinitionNode, ConstraintNode, OnCommitAction, TableNode};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    AddIndexNode, ColumnDefinitionNode, ConstraintNode, OnCommitAction, OperationNode, TableNode,
+    reference::walk_table,
+    schema::{walk_add_index, walk_column_definition, walk_constraint},
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateTableNode {

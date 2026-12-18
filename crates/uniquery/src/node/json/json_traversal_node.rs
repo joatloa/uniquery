@@ -1,9 +1,10 @@
 //! Mirrors Kysely's `JsonTraversalNode` union type.
 
-use crate::node::json::{walk_json_operator_chain, walk_json_path};
-use crate::node::{JSONOperatorChainNode, JSONPathNode};
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    JSONOperatorChainNode, JSONPathNode,
+    json::{walk_json_operator_chain, walk_json_path},
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::enum_variant_names, clippy::large_enum_variant)]

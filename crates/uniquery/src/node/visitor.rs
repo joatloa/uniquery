@@ -6,15 +6,10 @@
 //! - `SkipChildren` skips this node's descendants but continues with later siblings.
 //! - `Break` stops the entire traversal.
 
-use super::OperationNode;
-use super::common::*;
-use super::expression::*;
-use super::identifier::*;
-use super::json::*;
-use super::query::*;
-use super::reference::*;
-use super::schema::*;
-use super::value::*;
+use super::{
+    OperationNode, common::*, expression::*, identifier::*, json::*, query::*, reference::*,
+    schema::*, value::*,
+};
 
 /// Controls how traversal proceeds after a visit hook returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

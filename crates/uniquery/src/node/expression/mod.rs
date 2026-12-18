@@ -20,38 +20,20 @@ mod tuple_node;
 mod unary_operation_node;
 mod when_node;
 
-pub use self::aggregate_function_node::AggregateFunctionNode;
-pub use self::and_node::AndNode;
-pub use self::binary_operation_node::BinaryOperationNode;
-pub use self::case_node::CaseNode;
-pub use self::cast_node::CastNode;
-pub use self::collate_node::CollateNode;
-pub use self::function_node::FunctionNode;
-pub use self::operator::Operator;
-pub use self::operator_node::OperatorNode;
-pub use self::or_node::OrNode;
-pub use self::over_node::OverNode;
-pub use self::parens_node::ParensNode;
-pub use self::partition_by_item_node::PartitionByItemNode;
-pub use self::partition_by_node::PartitionByNode;
-pub use self::tuple_node::TupleNode;
-pub use self::unary_operation_node::UnaryOperationNode;
-pub use self::when_node::WhenNode;
-
 // Node-specific traversal implementations.
 pub(crate) use self::aggregate_function_node::walk_aggregate_function;
-pub(crate) use self::and_node::walk_and;
-pub(crate) use self::binary_operation_node::walk_binary_operation;
-pub(crate) use self::case_node::walk_case;
-pub(crate) use self::cast_node::walk_cast;
-pub(crate) use self::collate_node::walk_collate;
-pub(crate) use self::function_node::walk_function;
-pub(crate) use self::operator_node::walk_operator;
-pub(crate) use self::or_node::walk_or;
-pub(crate) use self::over_node::walk_over;
-pub(crate) use self::parens_node::walk_parens;
-pub(crate) use self::partition_by_item_node::walk_partition_by_item;
-pub(crate) use self::partition_by_node::walk_partition_by;
-pub(crate) use self::tuple_node::walk_tuple;
-pub(crate) use self::unary_operation_node::walk_unary_operation;
-pub(crate) use self::when_node::walk_when;
+pub use self::{
+    aggregate_function_node::AggregateFunctionNode, and_node::AndNode,
+    binary_operation_node::BinaryOperationNode, case_node::CaseNode, cast_node::CastNode,
+    collate_node::CollateNode, function_node::FunctionNode, operator::Operator,
+    operator_node::OperatorNode, or_node::OrNode, over_node::OverNode, parens_node::ParensNode,
+    partition_by_item_node::PartitionByItemNode, partition_by_node::PartitionByNode,
+    tuple_node::TupleNode, unary_operation_node::UnaryOperationNode, when_node::WhenNode,
+};
+pub(crate) use self::{
+    and_node::walk_and, binary_operation_node::walk_binary_operation, case_node::walk_case,
+    cast_node::walk_cast, collate_node::walk_collate, function_node::walk_function,
+    operator_node::walk_operator, or_node::walk_or, over_node::walk_over, parens_node::walk_parens,
+    partition_by_item_node::walk_partition_by_item, partition_by_node::walk_partition_by,
+    tuple_node::walk_tuple, unary_operation_node::walk_unary_operation, when_node::walk_when,
+};

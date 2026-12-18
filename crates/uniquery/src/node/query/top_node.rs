@@ -1,10 +1,9 @@
 //! Mirrors Kysely's `TopNode`.
 
-use crate::node::{NumericLiteral, TopModifier};
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    NumericLiteral, OperationNode, TopModifier,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TopNode {

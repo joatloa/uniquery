@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `CommonTableExpressionNode`.
 
-use crate::node::CommonTableExpressionNameNode;
-use crate::node::query::walk_common_table_expression_name;
-
-use crate::node::OperationNode;
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    CommonTableExpressionNameNode, OperationNode,
+    query::walk_common_table_expression_name,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommonTableExpressionNode {

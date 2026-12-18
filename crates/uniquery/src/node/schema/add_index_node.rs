@@ -1,12 +1,11 @@
 //! Mirrors Kysely's `AddIndexNode`.
 
-use crate::node::OperationNode;
-use crate::node::common::walk_raw;
-use crate::node::identifier::walk_identifier;
-use crate::node::{IdentifierNode, RawNode};
-
-use crate::node::visitor::walk_operation_node_at;
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    IdentifierNode, OperationNode, RawNode,
+    common::walk_raw,
+    identifier::walk_identifier,
+    visitor::{OperationNodeVisitor, VisitControl, walk_operation_node_at},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AddIndexNode {

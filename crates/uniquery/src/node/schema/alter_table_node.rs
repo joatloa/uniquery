@@ -1,19 +1,16 @@
 //! Mirrors Kysely's `AlterTableNode`.
 
-use crate::node::identifier::walk_identifier;
-use crate::node::reference::walk_table;
-use crate::node::schema::{
-    walk_add_constraint, walk_add_index, walk_alter_table_column_alteration, walk_drop_constraint,
-    walk_drop_index, walk_rename_constraint,
-};
 use crate::node::{
     AddConstraintNode, AddIndexNode, AlterTableColumnAlterationNode, DropConstraintNode,
-    DropIndexNode, IdentifierNode, RenameConstraintNode, TableNode,
+    DropIndexNode, IdentifierNode, OperationNode, RenameConstraintNode, TableNode,
+    identifier::walk_identifier,
+    reference::walk_table,
+    schema::{
+        walk_add_constraint, walk_add_index, walk_alter_table_column_alteration,
+        walk_drop_constraint, walk_drop_index, walk_rename_constraint,
+    },
+    visitor::{OperationNodeVisitor, VisitControl},
 };
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlterTableNode {

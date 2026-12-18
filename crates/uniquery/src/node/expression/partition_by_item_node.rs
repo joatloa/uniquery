@@ -1,11 +1,10 @@
 //! Mirrors Kysely's `PartitionByItemNode`.
 
-use crate::node::SimpleReferenceExpressionNode;
-use crate::node::reference::walk_simple_reference_expression;
-
-use crate::node::OperationNode;
-
-use crate::node::visitor::{OperationNodeVisitor, VisitControl};
+use crate::node::{
+    OperationNode, SimpleReferenceExpressionNode,
+    reference::walk_simple_reference_expression,
+    visitor::{OperationNodeVisitor, VisitControl},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionByItemNode {
