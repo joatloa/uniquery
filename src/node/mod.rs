@@ -1,9 +1,4 @@
 //! Operation-node AST mirroring Kysely 0.29.10.
-//!
-//! The AST is fully owned: no arena, node ids, or storage indirection.
-//! Each concrete node lives in `common`, `identifier`, `reference`, `value`,
-//! `expression`, `json`, `query`, or `schema`, and [`OperationNode`] is the
-//! single flat enum over all 100 node types.
 
 pub mod common;
 pub mod expression;

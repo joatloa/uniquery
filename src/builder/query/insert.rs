@@ -7,6 +7,13 @@ pub struct InsertQueryBuilder {
 
 impl InsertQueryBuilder {
     // ---------- Construction
+
+    /// Starts an INSERT or MERGE statement for the supplied target.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let builder = InsertQueryBuilder::into("users");
+    /// ```
     pub fn into(table: impl Into<TableNode>) -> Self {
         Self {
             node: InsertQueryNode {
@@ -28,7 +35,14 @@ impl InsertQueryBuilder {
         }
     }
 
-    // ---------- Columns
+    // ---------- Columns and Values
+
+    /// Sets the CTE column names.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let builder = builder.columns(["name", "age"]);
+    /// ```
     pub fn columns<I, C>(mut self, columns: I) -> Self
     where
         I: IntoIterator<Item = C>,
@@ -39,13 +53,24 @@ impl InsertQueryBuilder {
     }
 
     // ---------- Values
+
+    /// Sets the VALUES node used by the INSERT statement.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.values(/* arguments */);
+    /// ```
     pub fn values(mut self, values: ValuesNode) -> Self {
         self.node.values = Some(Box::new(values.into()));
         self.node.default_values = Some(false);
         self
     }
-
-    /// Inserts one row from any iterator of values convertible to `ValueNode`.
+    /// Appends one row of values to the INSERT statement.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let query = builder.values_row(["Ada", 32]);
+    /// ```
     pub fn values_row<I, V>(mut self, values: I) -> Self
     where
         I: IntoIterator<Item = V>,
@@ -63,8 +88,12 @@ impl InsertQueryBuilder {
 
         self
     }
-
-    /// Inserts multiple rows. Each inner iterator represents one row.
+    /// Appends multiple rows of values to the INSERT statement.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let query = builder.values_rows([["Ada", 32], ["Lin", 28]]);
+    /// ```
     pub fn values_rows<I, R, V>(mut self, rows: I) -> Self
     where
         I: IntoIterator<Item = R>,
@@ -83,24 +112,46 @@ impl InsertQueryBuilder {
 
         self
     }
-
+    /// Sets the VALUES expression from an existing operation node.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.values_node(/* arguments */);
+    /// ```
     pub fn values_node(mut self, values: impl Into<OperationNode>) -> Self {
         self.node.values = Some(Box::new(values.into()));
         self.node.default_values = Some(false);
         self
     }
-
+    /// Configures the INSERT statement to use DEFAULT VALUES.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let query = builder.default_values();
+    /// ```
     pub fn default_values(mut self) -> Self {
         self.node.default_values = Some(true);
         self
     }
 
     // ---------- Returning
+
+    /// Sets the RETURNING clause.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.returning(/* arguments */);
+    /// ```
     pub fn returning(mut self, returning: ReturningNode) -> Self {
         self.node.returning = Some(returning);
         self
     }
-
+    /// Sets RETURNING from multiple selections.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let query = builder.returning_many(["id", "name"]);
+    /// ```
     pub fn returning_many<I, S>(mut self, selections: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -113,42 +164,87 @@ impl InsertQueryBuilder {
     }
 
     // ---------- Conflict Handling
+
+    /// Sets the ON CONFLICT clause.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.on_conflict(/* arguments */);
+    /// ```
     pub fn on_conflict(mut self, conflict: impl Into<OnConflictNode>) -> Self {
         self.node.on_conflict = Some(conflict.into());
         self
     }
-
+    /// Sets the ON DUPLICATE KEY clause.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.on_duplicate_key(/* arguments */);
+    /// ```
     pub fn on_duplicate_key(mut self, duplicate: OnDuplicateKeyNode) -> Self {
         self.node.on_duplicate_key = Some(duplicate);
         self
     }
 
-    // ---------- Modifiers
+    // ---------- Common Table Expressions
+
+    /// Sets the WITH clause from an existing WithNode.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.with(/* arguments */);
+    /// ```
     pub fn with(mut self, with: impl Into<WithNode>) -> Self {
         self.node.with = Some(with.into());
         self
     }
 
+    // ---------- Statement Options
+
+    /// Enables the REPLACE insert modifier.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let query = builder.replace();
+    /// ```
     pub fn replace(mut self) -> Self {
         self.node.replace = Some(true);
         self
     }
-
+    /// Sets the EXPLAIN options for the statement.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.explain(/* arguments */);
+    /// ```
     pub fn explain(mut self, explain: ExplainNode) -> Self {
         self.node.explain = Some(explain);
         self
     }
 
-    // ---------- Operation Node
+    // ---------- Operation Node Access
+
+    /// Borrows the operation node currently being built.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let node = builder.to_operation_node();
+    /// ```
     pub fn to_operation_node(&self) -> &InsertQueryNode {
         &self.node
     }
-
+    /// Consumes the builder and returns its operation node.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let node = builder.into_operation_node();
+    /// ```
     pub fn into_operation_node(self) -> InsertQueryNode {
         self.node
     }
 
     // ---------- Internal Helpers
+
     fn values_node_mut(&mut self) -> &mut ValuesNode {
         let values = self
             .node
