@@ -3,6 +3,8 @@
 //! The implementation follows Kysely's `DefaultQueryCompiler` semantics. Dialects
 //! provide only the small set of configuration points that differ between engines.
 
+use std::{error, fmt};
+
 use redundancy::reimpl;
 
 use crate::node::{
@@ -19,14 +21,59 @@ pub struct CompiledQuery {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompileError(pub String);
+pub struct CompiledQueryTemplate {
+    sql: String,
+    parameter_count: usize,
+}
+impl CompiledQueryTemplate {
+    pub fn sql(&self) -> &str {
+        &self.sql
+    }
 
-impl std::fmt::Display for CompileError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    pub fn parameter_count(&self) -> usize {
+        self.parameter_count
+    }
+
+    pub fn bind(&self, parameters: Vec<SqlValue>) -> Result<CompiledQuery, BindError> {
+        if parameters.len() != self.parameter_count {
+            return Err(BindError {
+                expected: self.parameter_count,
+                actual: parameters.len(),
+            });
+        }
+
+        Ok(CompiledQuery {
+            sql: self.sql.clone(),
+            parameters,
+        })
+    }
+}
+
+/// Returned when a parameter template is bound with the wrong number of values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BindError {
+    pub expected: usize,
+    pub actual: usize,
+}
+impl fmt::Display for BindError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "expected {} query parameters, received {}",
+            self.expected, self.actual
+        )
+    }
+}
+impl error::Error for BindError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompileError(pub String);
+impl fmt::Display for CompileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
-impl std::error::Error for CompileError {}
+impl error::Error for CompileError {}
 
 // -------------------- Dialects --------------------
 
@@ -146,6 +193,23 @@ pub trait SqlCompiler: OperationNodeVisitor {
     where
         T: Clone + Into<OperationNode>;
     fn compile_query(&mut self, root: &OperationNode) -> Result<CompiledQuery, CompileError>;
+
+    /// Compiles the AST once into reusable SQL with positional parameter slots.
+    ///
+    /// The values present in the AST determine the SQL's parameter layout and
+    /// count, but are not retained by the returned template. Supply execution-
+    /// specific values with [`CompiledQueryTemplate::bind`].
+    fn compile_query_template(
+        &mut self,
+        root: &OperationNode,
+    ) -> Result<CompiledQueryTemplate, CompileError> {
+        let compiled = self.compile_query(root)?;
+
+        Ok(CompiledQueryTemplate {
+            sql: compiled.sql,
+            parameter_count: compiled.parameters.len(),
+        })
+    }
 }
 
 // -------------------- Shared Compiler Implementations --------------------

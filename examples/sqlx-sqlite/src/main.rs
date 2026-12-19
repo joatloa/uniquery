@@ -128,22 +128,29 @@ async fn main() -> Result<(), BoxDynError> {
         .into_operation_node();
     let select: OperationNode = select.into();
 
-    // Compiled by the same library compiler instance (state is reset per query).
-    let compiled = compiler.compile_query(&select)?;
+    // Compile the AST once. The resulting template can be reused with
+    // different parameter values without walking the AST or generating SQL
+    // again.
+    let template = compiler.compile_query_template(&select)?;
     println!(
-        "{} -- {} parameters",
-        compiled.sql,
-        compiled.parameters.len()
+        "{} -- {} parameter slots",
+        template.sql(),
+        template.parameter_count()
     );
 
-    // Results
-    let mut rows =
-        sqlx::query_with(&compiled.sql, sqlx_args(&compiled.parameters)?).fetch(&mut connection);
-    while let Some(row) = rows.try_next().await? {
-        let id: i64 = row.try_get("id")?;
-        let name: String = row.try_get("name")?;
-        let age: i64 = row.try_get("age")?;
-        println!("{id}: {name} ({age})");
+    // Execute the same compiled SQL with different values.
+    for minimum_age in [40, 50] {
+        let bound = template.bind(vec![SqlValue::Int(minimum_age)])?;
+        println!("Results for age > {minimum_age}:");
+
+        let mut rows =
+            sqlx::query_with(&bound.sql, sqlx_args(&bound.parameters)?).fetch(&mut connection);
+        while let Some(row) = rows.try_next().await? {
+            let id: i64 = row.try_get("id")?;
+            let name: String = row.try_get("name")?;
+            let age: i64 = row.try_get("age")?;
+            println!("{id}: {name} ({age})");
+        }
     }
 
     Ok(())
