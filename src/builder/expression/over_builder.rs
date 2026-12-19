@@ -1,4 +1,4 @@
-use crate::node::{OrderByItemNode, OrderByNode, OverNode, PartitionByItemNode, PartitionByNode};
+use crate::node::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OverBuilder {
@@ -10,22 +10,26 @@ impl OverBuilder {
         Self { over_node }
     }
 
-    pub fn order_by(mut self, item: OrderByItemNode) -> Self {
+    pub fn order_by(mut self, item: impl Into<OrderByItemNode>) -> Self {
         self.over_node
             .order_by
             .get_or_insert_with(|| OrderByNode { items: Vec::new() })
             .items
-            .push(item);
+            .push(item.into());
 
         self
     }
 
-    pub fn order_by_many(mut self, items: impl IntoIterator<Item = OrderByItemNode>) -> Self {
+    pub fn order_by_many<I, O>(mut self, items: I) -> Self
+    where
+        I: IntoIterator<Item = O>,
+        O: Into<OrderByItemNode>,
+    {
         self.over_node
             .order_by
             .get_or_insert_with(|| OrderByNode { items: Vec::new() })
             .items
-            .extend(items);
+            .extend(items.into_iter().map(Into::into));
 
         self
     }
@@ -35,25 +39,26 @@ impl OverBuilder {
         self
     }
 
-    pub fn partition_by(mut self, item: PartitionByItemNode) -> Self {
+    pub fn partition_by(mut self, item: impl Into<PartitionByItemNode>) -> Self {
         self.over_node
             .partition_by
             .get_or_insert_with(|| PartitionByNode { items: Vec::new() })
             .items
-            .push(item);
+            .push(item.into());
 
         self
     }
 
-    pub fn partition_by_many(
-        mut self,
-        items: impl IntoIterator<Item = PartitionByItemNode>,
-    ) -> Self {
+    pub fn partition_by_many<I, P>(mut self, items: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: Into<PartitionByItemNode>,
+    {
         self.over_node
             .partition_by
             .get_or_insert_with(|| PartitionByNode { items: Vec::new() })
             .items
-            .extend(items);
+            .extend(items.into_iter().map(Into::into));
 
         self
     }

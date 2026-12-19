@@ -3,40 +3,42 @@
 
 use uniquery::node::{transformer::OperationNodeTransformer, *};
 
+// -------------------- Node Helpers --------------------
+
 /// Builds an identifier node for `name`.
-pub fn identifier(name: &str) -> IdentifierNode {
+pub fn test_identifier(name: &str) -> IdentifierNode {
     IdentifierNode {
         name: name.to_string(),
     }
 }
 
 /// Builds a column node for `name`.
-pub fn col(name: &str) -> ColumnNode {
+pub fn test_col(name: &str) -> ColumnNode {
     ColumnNode {
-        column: identifier(name),
+        column: test_identifier(name),
     }
 }
 
 /// Builds a table node for `name`.
-pub fn table(name: &str) -> TableNode {
+pub fn test_table(name: &str) -> TableNode {
     TableNode {
         table: SchemableIdentifierNode {
             schema: None,
-            identifier: identifier(name),
+            identifier: test_identifier(name),
         },
     }
 }
 
 /// Builds a reference node for `name` against table `t`.
-pub fn reference(name: &str) -> ReferenceNode {
+pub fn test_reference(name: &str) -> ReferenceNode {
     ReferenceNode {
-        column: ReferenceColumnNode::Column(col(name)),
-        table: Some(table("t")),
+        column: ReferenceColumnNode::Column(test_col(name)),
+        table: Some(test_table("t")),
     }
 }
 
 /// Builds a value node for `value`.
-pub fn value(value: SqlValue) -> ValueNode {
+pub fn test_value(value: SqlValue) -> ValueNode {
     ValueNode {
         value,
         immediate: None,
@@ -44,15 +46,17 @@ pub fn value(value: SqlValue) -> ValueNode {
 }
 
 /// Builds a raw node containing a single SQL fragment.
-pub fn raw(sql: &str) -> RawNode {
+pub fn test_raw(sql: &str) -> RawNode {
     RawNode {
         sql_fragments: vec![sql.to_string()],
         parameters: vec![],
     }
 }
 
+// -------------------- Query Helpers --------------------
+
 /// Builds a select query with all optional fields absent.
-pub fn select_query() -> SelectQueryNode {
+pub fn test_select_query() -> SelectQueryNode {
     SelectQueryNode {
         from: None,
         selections: None,
@@ -73,6 +77,8 @@ pub fn select_query() -> SelectQueryNode {
         top: None,
     }
 }
+
+// -------------------- Transformer Helpers --------------------
 
 /// Transformer that returns every node unchanged.
 pub struct IdentityTransformer;

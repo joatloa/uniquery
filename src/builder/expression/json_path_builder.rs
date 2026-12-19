@@ -1,7 +1,4 @@
-use crate::node::{
-    AliasNode, IdentifierNode, JSONPathLegNode, JSONPathNode, JSONReferenceNode, JsonPathLegType,
-    JsonPathLegValue, JsonTraversalNode, OperationNode, SqlValue, ValueNode,
-};
+use crate::node::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONPathBuilder {
@@ -10,14 +7,14 @@ pub struct JSONPathBuilder {
 
 #[derive(Debug, Clone, PartialEq)]
 enum JSONPathSource {
-    Reference(JSONReferenceNode),
+    ReferenceNode(JSONReferenceNode),
     Path(JSONPathNode),
 }
 
 impl JSONPathBuilder {
-    pub fn new(node: JSONReferenceNode) -> Self {
+    pub fn new(node: impl Into<JSONReferenceNode>) -> Self {
         Self {
-            node: JSONPathSource::Reference(node),
+            node: JSONPathSource::ReferenceNode(node.into()),
         }
     }
 
@@ -27,8 +24,11 @@ impl JSONPathBuilder {
         }
     }
 
-    pub fn at(self, index: JSONPathIndex) -> TraversedJSONPathBuilder {
-        self.create_builder_with_path_leg(JsonPathLegType::ArrayLocation, index.into_leg_value())
+    pub fn at(self, index: impl Into<JSONPathIndex>) -> TraversedJSONPathBuilder {
+        self.create_builder_with_path_leg(
+            JsonPathLegType::ArrayLocation,
+            index.into().into_leg_value(),
+        )
     }
 
     pub fn key(self, key: impl Into<String>) -> TraversedJSONPathBuilder {
@@ -46,7 +46,7 @@ impl JSONPathBuilder {
         let leg = JSONPathLegNode { leg_type, value };
 
         let node = match self.node {
-            JSONPathSource::Reference(mut reference) => {
+            JSONPathSource::ReferenceNode(mut reference) => {
                 match reference.traversal {
                     JsonTraversalNode::Path(mut path) => {
                         path.path_legs.push(leg);
@@ -66,7 +66,7 @@ impl JSONPathBuilder {
                     }
                 }
 
-                JSONPathSource::Reference(reference)
+                JSONPathSource::ReferenceNode(reference)
             }
 
             JSONPathSource::Path(mut path) => {
@@ -85,7 +85,7 @@ pub struct TraversedJSONPathBuilder {
 }
 
 impl TraversedJSONPathBuilder {
-    pub fn at(self, index: JSONPathIndex) -> Self {
+    pub fn at(self, index: impl Into<JSONPathIndex>) -> Self {
         JSONPathBuilder { node: self.node }.at(index)
     }
 
@@ -110,14 +110,14 @@ impl TraversedJSONPathBuilder {
 
     pub fn to_operation_node(&self) -> OperationNode {
         match &self.node {
-            JSONPathSource::Reference(node) => node.clone().into(),
+            JSONPathSource::ReferenceNode(node) => node.clone().into(),
             JSONPathSource::Path(node) => node.clone().into(),
         }
     }
 
     pub fn into_operation_node(self) -> OperationNode {
         match self.node {
-            JSONPathSource::Reference(node) => node.into(),
+            JSONPathSource::ReferenceNode(node) => node.into(),
             JSONPathSource::Path(node) => node.into(),
         }
     }
@@ -132,7 +132,7 @@ pub struct AliasedJSONPathBuilder {
 impl AliasedJSONPathBuilder {
     pub fn to_operation_node(&self) -> AliasNode {
         let node = match &self.node {
-            JSONPathSource::Reference(node) => node.clone().into(),
+            JSONPathSource::ReferenceNode(node) => node.clone().into(),
             JSONPathSource::Path(node) => node.clone().into(),
         };
 
@@ -149,7 +149,7 @@ impl AliasedJSONPathBuilder {
 
     pub fn into_operation_node(self) -> AliasNode {
         let node = match self.node {
-            JSONPathSource::Reference(node) => node.into(),
+            JSONPathSource::ReferenceNode(node) => node.into(),
             JSONPathSource::Path(node) => node.into(),
         };
 
@@ -174,5 +174,27 @@ impl JSONPathIndex {
             Self::Last => JsonPathLegValue::String("last".into()),
             Self::FromEnd(index) => JsonPathLegValue::String(format!("#-{index}")),
         }
+    }
+}
+
+impl From<i32> for JSONPathIndex {
+    fn from(value: i32) -> Self {
+        Self::Index(value)
+    }
+}
+
+impl From<TraversedJSONPathBuilder> for OperationNode {
+    fn from(builder: TraversedJSONPathBuilder) -> Self {
+        builder.into_operation_node()
+    }
+}
+impl From<AliasedJSONPathBuilder> for OperationNode {
+    fn from(builder: AliasedJSONPathBuilder) -> Self {
+        builder.into_operation_node().into()
+    }
+}
+impl From<AliasedJSONPathBuilder> for SelectionNode {
+    fn from(builder: AliasedJSONPathBuilder) -> Self {
+        Self::from(builder.into_operation_node())
     }
 }

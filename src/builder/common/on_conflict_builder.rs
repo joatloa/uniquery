@@ -1,6 +1,4 @@
-use crate::node::{
-    ColumnNode, ColumnUpdateNode, IdentifierNode, OnConflictNode, OperationNode, WhereNode,
-};
+use crate::node::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnConflictBuilder {
@@ -25,21 +23,25 @@ impl OnConflictBuilder {
             },
         }
     }
-    pub fn columns(mut self, columns: impl IntoIterator<Item = ColumnNode>) -> Self {
-        self.node.columns = Some(columns.into_iter().collect());
+    pub fn columns<I, C>(mut self, columns: I) -> Self
+    where
+        I: IntoIterator<Item = C>,
+        C: Into<ColumnNode>,
+    {
+        self.node.columns = Some(columns.into_iter().map(Into::into).collect());
         self
     }
     pub fn constraint(mut self, name: impl Into<String>) -> Self {
         self.node.constraint = Some(IdentifierNode { name: name.into() });
         self
     }
-    pub fn index_expression(mut self, expression: OperationNode) -> Self {
-        self.node.index_expression = Some(Box::new(expression));
+    pub fn index_expression(mut self, expression: impl Into<OperationNode>) -> Self {
+        self.node.index_expression = Some(Box::new(expression.into()));
         self
     }
-    pub fn index_where(mut self, filter: OperationNode) -> Self {
+    pub fn index_where(mut self, filter: impl Into<OperationNode>) -> Self {
         self.node.index_where = Some(WhereNode {
-            filter: Box::new(filter),
+            filter: Box::new(filter.into()),
         });
         self
     }
@@ -47,14 +49,18 @@ impl OnConflictBuilder {
         self.node.do_nothing = Some(true);
         self
     }
-    pub fn do_update(mut self, updates: impl IntoIterator<Item = ColumnUpdateNode>) -> Self {
+    pub fn do_update<I, U>(mut self, updates: I) -> Self
+    where
+        I: IntoIterator<Item = U>,
+        U: Into<ColumnUpdateNode>,
+    {
         self.node.do_nothing = Some(false);
-        self.node.updates = Some(updates.into_iter().collect());
+        self.node.updates = Some(updates.into_iter().map(Into::into).collect());
         self
     }
-    pub fn update_where(mut self, filter: OperationNode) -> Self {
+    pub fn update_where(mut self, filter: impl Into<OperationNode>) -> Self {
         self.node.update_where = Some(WhereNode {
-            filter: Box::new(filter),
+            filter: Box::new(filter.into()),
         });
         self
     }
@@ -63,5 +69,11 @@ impl OnConflictBuilder {
     }
     pub fn into_operation_node(self) -> OnConflictNode {
         self.node
+    }
+}
+
+impl From<OnConflictBuilder> for OnConflictNode {
+    fn from(builder: OnConflictBuilder) -> Self {
+        builder.into_operation_node()
     }
 }

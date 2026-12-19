@@ -2,11 +2,18 @@
 
 mod common;
 
-use common::*;
-use uniquery::node::{
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
-    *,
+use common::{test_col, test_identifier, test_raw, test_reference, test_value};
+use uniquery::{
+    builder::*,
+    node::{
+        visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+        *,
+    },
 };
+
+use crate::common::test_table;
+
+// -------------------- Recursive Traversal --------------------
 
 #[test]
 fn visitor_recursively_visits_nested_nodes() {
@@ -67,60 +74,43 @@ fn visitor_recursively_visits_nested_nodes() {
         }
     }
 
-    let query = OperationNode::SelectQueryNode(SelectQueryNode {
-        from: Some(FromNode {
-            froms: vec![OperationNode::TableNode(table("users"))],
-        }),
-        selections: Some(vec![
-            SelectionNode {
-                selection: SelectionExpressionNode::Column(col("id")),
-            },
-            SelectionNode {
-                selection: SelectionExpressionNode::Reference(reference("name")),
-            },
-            SelectionNode {
-                selection: SelectionExpressionNode::Alias(AliasNode {
-                    node: Box::new(OperationNode::ColumnNode(col("aliased"))),
-                    alias: Box::new(OperationNode::IdentifierNode(identifier("alias"))),
-                }),
-            },
-            SelectionNode {
-                selection: SelectionExpressionNode::SelectAll(SelectAllNode),
-            },
-        ]),
-        filter: Some(WhereNode {
-            filter: Box::new(OperationNode::BinaryOperationNode(BinaryOperationNode {
-                left_operand: Box::new(OperationNode::ColumnNode(col("left"))),
-                operator: Box::new(OperationNode::OperatorNode(OperatorNode {
-                    operator: Operator::Eq,
-                })),
-                right_operand: Box::new(OperationNode::ValueNode(value(SqlValue::Int(1)))),
-            })),
-        }),
-        ..select_query()
-    });
+    let query: OperationNode = SelectQueryBuilder::new()
+        .from("users")
+        .select_many([
+            SelectionNode::from("id"),
+            SelectionNode::from("name"),
+            SelectionNode::from(OperationNode::ColumnNode(test_col("aliased")).as_("alias")),
+        ])
+        .select_all()
+        .where_(col("left").eq(1))
+        .into();
 
     let mut recorder = Recorder::default();
+
     assert_eq!(walk_node_at(&mut recorder, &query), VisitControl::Continue);
+
     assert_eq!(
         recorder.events,
         vec![
             "select",
             "table:users",
+            "reference",
             "column:id",
             "reference",
             "column:name",
-            "table:t",
             "alias",
             "column:aliased",
             "select_all",
             "binary",
+            "reference",
             "column:left",
             "operator",
             "value:1",
         ]
     );
 }
+
+// -------------------- Union Node Variants --------------------
 
 #[test]
 fn visitor_traverses_union_node_variants() {
@@ -162,9 +152,11 @@ fn visitor_traverses_union_node_variants() {
     }
 
     let reference_selection = OperationNode::SelectionNode(SelectionNode {
-        selection: SelectionExpressionNode::Reference(reference("c")),
+        selection: SelectionExpressionNode::Reference(test_reference("c")),
     });
+
     let mut recorder = Recorder::default();
+
     assert_eq!(
         walk_node_at(&mut recorder, &reference_selection),
         VisitControl::Continue
@@ -174,7 +166,9 @@ fn visitor_traverses_union_node_variants() {
     let select_all_selection = OperationNode::SelectionNode(SelectionNode {
         selection: SelectionExpressionNode::SelectAll(SelectAllNode),
     });
+
     let mut recorder = Recorder::default();
+
     assert_eq!(
         walk_node_at(&mut recorder, &select_all_selection),
         VisitControl::Continue
@@ -184,20 +178,24 @@ fn visitor_traverses_union_node_variants() {
     let values = OperationNode::ValuesNode(ValuesNode {
         values: vec![
             ValuesItemNode::ValueList(ValueListNode {
-                values: vec![OperationNode::ValueNode(value(SqlValue::Int(1)))],
+                values: vec![OperationNode::ValueNode(test_value(SqlValue::Int(1)))],
             }),
             ValuesItemNode::PrimitiveValueList(PrimitiveValueListNode {
                 values: vec![SqlValue::Int(2)],
             }),
         ],
     });
+
     let mut recorder = Recorder::default();
+
     assert_eq!(walk_node_at(&mut recorder, &values), VisitControl::Continue);
     assert_eq!(
         recorder.events,
         vec!["value_list", "value", "primitive_list"]
     );
 }
+
+// -------------------- Traversal Control --------------------
 
 #[test]
 fn visitor_continue_skip_children_and_break_semantics() {
@@ -222,21 +220,16 @@ fn visitor_continue_skip_children_and_break_semantics() {
         }
     }
 
-    let query = OperationNode::SelectQueryNode(SelectQueryNode {
-        from: Some(FromNode {
-            froms: vec![OperationNode::TableNode(table("users"))],
-        }),
-        selections: Some(vec![SelectionNode {
-            selection: SelectionExpressionNode::Column(col("id")),
-        }]),
-        ..select_query()
-    });
+    let query: OperationNode = SelectQueryBuilder::new().from("users").select("id").into();
+
     let mut skip_select = SkipSelectChildren { visited: 0 };
+
     assert_eq!(
         walk_node_at(&mut skip_select, &query),
         VisitControl::Continue,
         "SkipChildren must not terminate the whole walk_node_at"
     );
+
     assert_eq!(
         skip_select.visited, 1,
         "SkipChildren must prevent visiting descendants"
@@ -248,9 +241,12 @@ fn visitor_continue_skip_children_and_break_semantics() {
 
     impl OperationNodeVisitor for SkipOneSibling {
         fn visit_parens(&mut self, node: &ParensNode) -> VisitControl {
-            let raw =
-                matches!(&*node.node, OperationNode::RawNode(raw) if raw.sql_fragments == ["skip"]);
-            if raw {
+            let should_skip = matches!(
+                &*node.node,
+                OperationNode::RawNode(raw) if raw.sql_fragments == ["skip"]
+            );
+
+            if should_skip {
                 VisitControl::SkipChildren
             } else {
                 VisitControl::Continue
@@ -266,20 +262,23 @@ fn visitor_continue_skip_children_and_break_semantics() {
     let siblings = OperationNode::FromNode(FromNode {
         froms: vec![
             OperationNode::ParensNode(ParensNode {
-                node: Box::new(OperationNode::RawNode(raw("skip"))),
+                node: Box::new(OperationNode::RawNode(test_raw("skip"))),
             }),
             OperationNode::ParensNode(ParensNode {
-                node: Box::new(OperationNode::RawNode(raw("keep"))),
+                node: Box::new(OperationNode::RawNode(test_raw("keep"))),
             }),
         ],
     });
+
     let mut skip_one = SkipOneSibling {
         raw_seen: Vec::new(),
     };
+
     assert_eq!(
         walk_node_at(&mut skip_one, &siblings),
         VisitControl::Continue
     );
+
     assert_eq!(skip_one.raw_seen, vec!["keep".to_string()]);
 
     struct BreakAfterStop {
@@ -289,6 +288,7 @@ fn visitor_continue_skip_children_and_break_semantics() {
     impl OperationNodeVisitor for BreakAfterStop {
         fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
             self.names.push(node.name.clone());
+
             if node.name == "stop" {
                 VisitControl::Break
             } else {
@@ -299,15 +299,19 @@ fn visitor_continue_skip_children_and_break_semantics() {
 
     let tuple = OperationNode::TupleNode(TupleNode {
         values: vec![
-            OperationNode::IdentifierNode(identifier("first")),
-            OperationNode::IdentifierNode(identifier("stop")),
-            OperationNode::IdentifierNode(identifier("after")),
+            OperationNode::IdentifierNode(test_identifier("first")),
+            OperationNode::IdentifierNode(test_identifier("stop")),
+            OperationNode::IdentifierNode(test_identifier("after")),
         ],
     });
+
     let mut breaker = BreakAfterStop { names: Vec::new() };
+
     assert_eq!(walk_node_at(&mut breaker, &tuple), VisitControl::Break);
     assert_eq!(breaker.names, vec!["first".to_string(), "stop".to_string()]);
 }
+
+// -------------------- Source Field Order --------------------
 
 #[test]
 fn visitor_follows_source_field_order() {
@@ -343,15 +347,16 @@ fn visitor_follows_source_field_order() {
                     Some("select") => "select_query",
                     _ => "other_raw",
                 });
+
             VisitControl::Continue
         }
     }
 
     let create_table = CreateTableNode {
-        table: table("users"),
+        table: test_table("users"),
         columns: vec![ColumnDefinitionNode {
-            column: col("id"),
-            data_type: Box::new(OperationNode::ValueNode(value(SqlValue::Int(1)))),
+            column: test_col("id"),
+            data_type: Box::new(OperationNode::ValueNode(test_value(SqlValue::Int(1)))),
             references: None,
             primary_key: None,
             auto_increment: None,
@@ -368,13 +373,13 @@ fn visitor_follows_source_field_order() {
             if_not_exists: None,
         }],
         constraints: Some(vec![ConstraintNode::PrimaryKey(PrimaryKeyConstraintNode {
-            columns: vec![col("id")],
+            columns: vec![test_col("id")],
             name: None,
             deferrable: None,
             initially_deferred: None,
         })]),
         indexes: Some(vec![AddIndexNode {
-            name: identifier("idx"),
+            name: test_identifier("idx"),
             columns: None,
             unique: None,
             using: None,
@@ -383,16 +388,18 @@ fn visitor_follows_source_field_order() {
         temporary: None,
         if_not_exists: None,
         on_commit: None,
-        front_modifiers: Some(vec![OperationNode::RawNode(raw("front"))]),
-        end_modifiers: Some(vec![OperationNode::RawNode(raw("end"))]),
-        select_query: Some(Box::new(OperationNode::RawNode(raw("select")))),
+        front_modifiers: Some(vec![OperationNode::RawNode(test_raw("front"))]),
+        end_modifiers: Some(vec![OperationNode::RawNode(test_raw("end"))]),
+        select_query: Some(Box::new(OperationNode::RawNode(test_raw("select")))),
     };
 
     let mut visitor = OrderVisitor::default();
+
     assert_eq!(
         walk_node_at(&mut visitor, &OperationNode::CreateTableNode(create_table)),
         VisitControl::Continue
     );
+
     assert_eq!(
         visitor.events,
         vec![

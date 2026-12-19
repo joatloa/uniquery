@@ -43,7 +43,6 @@ mod rename_value_node;
 mod unique_constraint_node;
 
 // Node-specific traversal implementations.
-pub(crate) use self::add_column_node::walk_add_column;
 pub use self::{
     add_column_node::AddColumnNode, add_constraint_node::AddConstraintNode,
     add_index_node::AddIndexNode, add_value_node::AddValueNode, alter_column_node::AlterColumnNode,
@@ -67,8 +66,9 @@ pub use self::{
     rename_value_node::RenameValueNode, unique_constraint_node::UniqueConstraintNode,
 };
 pub(crate) use self::{
-    add_constraint_node::walk_add_constraint, add_index_node::walk_add_index,
-    add_value_node::walk_add_value, alter_column_node::walk_alter_column,
+    add_column_node::walk_add_column, add_constraint_node::walk_add_constraint,
+    add_index_node::walk_add_index, add_value_node::walk_add_value,
+    alter_column_node::walk_alter_column,
     alter_table_column_alteration_node::walk_alter_table_column_alteration,
     alter_table_node::walk_alter_table, alter_type_node::walk_alter_type,
     check_constraint_node::walk_check_constraint, column_definition_node::walk_column_definition,

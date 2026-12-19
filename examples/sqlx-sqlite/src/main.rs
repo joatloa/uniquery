@@ -5,33 +5,10 @@ use sqlx::{
     sqlite::{SqliteArguments, SqliteConnection},
 };
 use uniquery::{
-    builder::query::{InsertQueryBuilder, SelectQueryBuilder},
+    builder::{InsertQueryBuilder, SelectQueryBuilder},
     compiler::{SqlCompiler, SqliteDialect},
-    node::{
-        BinaryOperationNode, ColumnNode, IdentifierNode, OperationNode, Operator, OperatorNode,
-        PrimitiveValueListNode, ReferenceColumnNode, ReferenceNode, SelectionExpressionNode,
-        SelectionNode, SqlValue, TableNode, ValueNode, ValuesItemNode, ValuesNode,
-    },
+    node::{OperationNode, Operator, SqlValue, val},
 };
-
-fn ident(name: &str) -> IdentifierNode {
-    IdentifierNode { name: name.into() }
-}
-
-fn table(name: &str) -> TableNode {
-    TableNode {
-        table: uniquery::node::SchemableIdentifierNode {
-            schema: None,
-            identifier: ident(name),
-        },
-    }
-}
-
-fn column(name: &str) -> ColumnNode {
-    ColumnNode {
-        column: ident(name),
-    }
-}
 
 fn sqlx_args(parameters: &[SqlValue]) -> Result<SqliteArguments<'static>, BoxDynError> {
     let mut args = SqliteArguments::default();
@@ -68,20 +45,10 @@ async fn main() -> Result<(), BoxDynError> {
     .await?;
 
     // ---------- Insert Query
-    let insert = InsertQueryBuilder::into(table("people"))
-        .columns([column("name"), column("age")])
-        .values(ValuesNode {
-            values: vec![
-                ValuesItemNode::PrimitiveValueList(PrimitiveValueListNode {
-                    values: vec![SqlValue::String("Ada".into()), SqlValue::Int(36)],
-                }),
-                ValuesItemNode::PrimitiveValueList(PrimitiveValueListNode {
-                    values: vec![SqlValue::String("Linus".into()), SqlValue::Int(55)],
-                }),
-            ],
-        })
-        .into_operation_node();
-    let insert: OperationNode = insert.into();
+    let insert: OperationNode = InsertQueryBuilder::into("people")
+        .columns(["name", "age"])
+        .values_rows([vec![val("Ada"), val(36)], vec![val("Linus"), val(55)]])
+        .into();
 
     // Compiled by uniquery's shared SQLite dialect.
     let mut compiler = SqliteDialect::default();
@@ -99,34 +66,11 @@ async fn main() -> Result<(), BoxDynError> {
     println!("inserted {} rows", inserted.rows_affected());
 
     // ---------- Select Query
-    let select = SelectQueryBuilder::new()
-        .from(table("people").into())
-        .select_many([
-            SelectionNode {
-                selection: SelectionExpressionNode::Column(column("id")),
-            },
-            SelectionNode {
-                selection: SelectionExpressionNode::Column(column("name")),
-            },
-            SelectionNode {
-                selection: SelectionExpressionNode::Column(column("age")),
-            },
-        ])
-        .where_(OperationNode::BinaryOperationNode(BinaryOperationNode {
-            left_operand: Box::new(OperationNode::ReferenceNode(ReferenceNode {
-                column: ReferenceColumnNode::Column(column("age")),
-                table: None,
-            })),
-            operator: Box::new(OperationNode::OperatorNode(OperatorNode {
-                operator: Operator::Gt,
-            })),
-            right_operand: Box::new(OperationNode::ValueNode(ValueNode {
-                value: SqlValue::Int(40),
-                immediate: None,
-            })),
-        }))
-        .into_operation_node();
-    let select: OperationNode = select.into();
+    let select: OperationNode = SelectQueryBuilder::new()
+        .from("people")
+        .select_many(["id", "name", "age"])
+        .where_compare("age", Operator::Gt, 40)
+        .into();
 
     // Compile the AST once. The resulting template can be reused with
     // different parameter values without walking the AST or generating SQL

@@ -21,7 +21,6 @@ mod unary_operation_node;
 mod when_node;
 
 // Node-specific traversal implementations.
-pub(crate) use self::aggregate_function_node::walk_aggregate_function;
 pub use self::{
     aggregate_function_node::AggregateFunctionNode, and_node::AndNode,
     binary_operation_node::BinaryOperationNode, case_node::CaseNode, cast_node::CastNode,
@@ -31,9 +30,10 @@ pub use self::{
     tuple_node::TupleNode, unary_operation_node::UnaryOperationNode, when_node::WhenNode,
 };
 pub(crate) use self::{
-    and_node::walk_and, binary_operation_node::walk_binary_operation, case_node::walk_case,
-    cast_node::walk_cast, collate_node::walk_collate, function_node::walk_function,
-    operator_node::walk_operator, or_node::walk_or, over_node::walk_over, parens_node::walk_parens,
+    aggregate_function_node::walk_aggregate_function, and_node::walk_and,
+    binary_operation_node::walk_binary_operation, case_node::walk_case, cast_node::walk_cast,
+    collate_node::walk_collate, function_node::walk_function, operator_node::walk_operator,
+    or_node::walk_or, over_node::walk_over, parens_node::walk_parens,
     partition_by_item_node::walk_partition_by_item, partition_by_node::walk_partition_by,
     tuple_node::walk_tuple, unary_operation_node::walk_unary_operation, when_node::walk_when,
 };

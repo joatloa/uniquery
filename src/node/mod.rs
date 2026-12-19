@@ -127,3 +127,73 @@ pub enum OperationNode {
     AddValueNode(AddValueNode),
     RenameValueNode(RenameValueNode),
 }
+
+// -------------------- Operation Node Expressions --------------------
+
+impl OperationNode {
+    pub fn and(self, right: impl Into<OperationNode>) -> OperationNode {
+        AndNode {
+            left: Box::new(self),
+            right: Box::new(right.into()),
+        }
+        .into()
+    }
+    pub fn or(self, right: impl Into<OperationNode>) -> OperationNode {
+        OrNode {
+            left: Box::new(self),
+            right: Box::new(right.into()),
+        }
+        .into()
+    }
+}
+
+impl OperationNode {
+    pub fn parens(self) -> OperationNode {
+        ParensNode {
+            node: Box::new(self),
+        }
+        .into()
+    }
+}
+
+impl OperationNode {
+    pub fn not(self) -> OperationNode {
+        UnaryOperationNode {
+            operator: Box::new(
+                OperatorNode {
+                    operator: Operator::Not,
+                }
+                .into(),
+            ),
+            operand: Box::new(self),
+        }
+        .into()
+    }
+}
+
+impl OperationNode {
+    pub fn as_(self, alias: impl Into<String>) -> AliasNode {
+        AliasNode {
+            node: Box::new(self),
+            alias: Box::new(IdentifierNode { name: alias.into() }.into()),
+        }
+    }
+}
+
+/// Converts a `(reference, operator, value)` tuple into a binary expression.
+/// This lets builders keep a single-expression `where_` method while still
+/// offering concise comparisons: `.where_(("age", Operator::Gt, 18))`.
+impl<L, R> From<(L, Operator, R)> for OperationNode
+where
+    L: Into<ReferenceNode>,
+    R: Into<ValueNode>,
+{
+    fn from((left, operator, right): (L, Operator, R)) -> Self {
+        BinaryOperationNode {
+            left_operand: Box::new(left.into().into()),
+            operator: Box::new(OperatorNode { operator }.into()),
+            right_operand: Box::new(right.into().into()),
+        }
+        .into()
+    }
+}

@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `OrderByItemNode`.
 
 use crate::node::{
-    CollateNode, NullsOrder, OperationNode,
+    CollateNode, NullsOrder, OperationNode, ReferenceNode,
     expression::walk_collate,
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
@@ -43,4 +43,35 @@ pub(crate) fn walk_order_by_item<V: OperationNodeVisitor + ?Sized>(
         return VisitControl::Break;
     }
     VisitControl::Continue
+}
+
+// -------------------- Ergonomic Conversions --------------------
+
+impl From<ReferenceNode> for OrderByItemNode {
+    fn from(value: ReferenceNode) -> Self {
+        Self {
+            order_by: Box::new(value.into()),
+            direction: None,
+            nulls: None,
+            collation: None,
+        }
+    }
+}
+
+impl From<&str> for OrderByItemNode {
+    fn from(value: &str) -> Self {
+        Self::from(ReferenceNode::from(value))
+    }
+}
+
+impl From<String> for OrderByItemNode {
+    fn from(value: String) -> Self {
+        Self::from(ReferenceNode::from(value))
+    }
+}
+
+impl From<&String> for OrderByItemNode {
+    fn from(value: &String) -> Self {
+        Self::from(value.as_str())
+    }
 }

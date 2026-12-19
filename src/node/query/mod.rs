@@ -50,7 +50,6 @@ mod where_node;
 mod with_node;
 
 // Node-specific traversal implementations.
-pub(crate) use self::column_update_node::walk_column_update;
 pub use self::{
     column_update_node::ColumnUpdateNode,
     common_table_expression_name_node::CommonTableExpressionNameNode,
@@ -72,6 +71,7 @@ pub use self::{
     with_node::WithNode,
 };
 pub(crate) use self::{
+    column_update_node::walk_column_update,
     common_table_expression_name_node::walk_common_table_expression_name,
     common_table_expression_node::walk_common_table_expression,
     delete_query_node::walk_delete_query, explain_node::walk_explain, fetch_node::walk_fetch,

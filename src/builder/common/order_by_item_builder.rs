@@ -1,4 +1,4 @@
-use crate::node::{CollateNode, NullsOrder, OperationNode, OrderByItemNode};
+use crate::node::*;
 
 /// Fluent construction of a single ORDER BY item.
 #[derive(Debug, Clone, PartialEq)]
@@ -7,10 +7,21 @@ pub struct OrderByItemBuilder {
 }
 
 impl OrderByItemBuilder {
-    pub fn new(expression: OperationNode) -> Self {
+    pub fn new(expression: impl Into<ReferenceNode>) -> Self {
         Self {
             node: OrderByItemNode {
-                order_by: Box::new(expression),
+                order_by: Box::new(expression.into().into()),
+                direction: None,
+                nulls: None,
+                collation: None,
+            },
+        }
+    }
+    /// Constructs an ordering item from an arbitrary SQL expression.
+    pub fn new_expression(expression: impl Into<OperationNode>) -> Self {
+        Self {
+            node: OrderByItemNode {
+                order_by: Box::new(expression.into()),
                 direction: None,
                 nulls: None,
                 collation: None,
@@ -19,7 +30,7 @@ impl OrderByItemBuilder {
     }
     pub fn asc(mut self) -> Self {
         self.node.direction = Some(Box::new(
-            crate::node::RawNode {
+            RawNode {
                 sql_fragments: vec!["asc".into()],
                 parameters: Vec::new(),
             }
@@ -29,7 +40,7 @@ impl OrderByItemBuilder {
     }
     pub fn desc(mut self) -> Self {
         self.node.direction = Some(Box::new(
-            crate::node::RawNode {
+            RawNode {
                 sql_fragments: vec!["desc".into()],
                 parameters: Vec::new(),
             }
@@ -45,8 +56,8 @@ impl OrderByItemBuilder {
         self.node.nulls = Some(NullsOrder::Last);
         self
     }
-    pub fn collate(mut self, collation: CollateNode) -> Self {
-        self.node.collation = Some(collation);
+    pub fn collate(mut self, collation: impl Into<CollateNode>) -> Self {
+        self.node.collation = Some(collation.into());
         self
     }
     pub fn to_operation_node(&self) -> &OrderByItemNode {
@@ -54,5 +65,11 @@ impl OrderByItemBuilder {
     }
     pub fn into_operation_node(self) -> OrderByItemNode {
         self.node
+    }
+}
+
+impl From<OrderByItemBuilder> for OrderByItemNode {
+    fn from(builder: OrderByItemBuilder) -> Self {
+        builder.into_operation_node()
     }
 }

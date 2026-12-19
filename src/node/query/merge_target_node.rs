@@ -23,3 +23,21 @@ pub(crate) fn walk_merge_target<V: OperationNodeVisitor + ?Sized>(
         MergeTargetNode::Alias(child) => walk_alias(visitor, child),
     }
 }
+
+// -------------------- Ergonomic Conversions --------------------
+
+impl From<&str> for MergeTargetNode {
+    fn from(table: &str) -> Self {
+        Self::Table(TableNode::from(table))
+    }
+}
+impl From<String> for MergeTargetNode {
+    fn from(table: String) -> Self {
+        Self::Table(TableNode::from(table))
+    }
+}
+impl From<TableNode> for MergeTargetNode {
+    fn from(table: TableNode) -> Self {
+        Self::Table(table)
+    }
+}

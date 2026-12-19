@@ -6,8 +6,9 @@ mod identifier_node;
 mod schemable_identifier_node;
 
 // Node-specific traversal implementations.
-pub(crate) use self::identifier_node::walk_identifier;
-pub(crate) use self::schemable_identifier_node::walk_schemable_identifier;
 pub use self::{
     identifier_node::IdentifierNode, schemable_identifier_node::SchemableIdentifierNode,
+};
+pub(crate) use self::{
+    identifier_node::walk_identifier, schemable_identifier_node::walk_schemable_identifier,
 };
