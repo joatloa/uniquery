@@ -13,3 +13,4 @@ members = [
 ]
 
 [dependencies]
+redundancy = "0.1.2"

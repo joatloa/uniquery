@@ -604,6 +604,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "redundancy"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11d77d5db60b80de454f63b90559b88b1895adc8b8008fc65f650761e79ac390"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -972,6 +983,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "uniquery"
 version = "0.1.0"
+dependencies = [
+ "redundancy",
+]
 
 [[package]]
 name = "uniquery-sqlx-sqlite"

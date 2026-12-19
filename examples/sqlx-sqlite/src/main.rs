@@ -1,6 +1,3 @@
-mod compiler;
-use compiler::SqliteVisitor;
-
 use futures_util::TryStreamExt;
 use sqlx::{
     Arguments, Connection, Row,
@@ -9,6 +6,7 @@ use sqlx::{
 };
 use uniquery::{
     builder::query::{InsertQueryBuilder, SelectQueryBuilder},
+    compiler::{SqlCompiler, SqliteDialect},
     node::{
         BinaryOperationNode, ColumnNode, IdentifierNode, OperationNode, Operator, OperatorNode,
         PrimitiveValueListNode, ReferenceColumnNode, ReferenceNode, SelectionExpressionNode,
@@ -85,8 +83,9 @@ async fn main() -> Result<(), BoxDynError> {
         .into_operation_node();
     let insert: OperationNode = insert.into();
 
-    // Compiled
-    let compiled = SqliteVisitor::default().compile(&insert)?;
+    // Compiled by uniquery's shared SQLite dialect.
+    let mut compiler = SqliteDialect::default();
+    let compiled = compiler.compile_query(&insert)?;
     println!(
         "{} -- {} parameters",
         compiled.sql,
@@ -129,8 +128,8 @@ async fn main() -> Result<(), BoxDynError> {
         .into_operation_node();
     let select: OperationNode = select.into();
 
-    // Compiled
-    let compiled = SqliteVisitor::default().compile(&select)?;
+    // Compiled by the same library compiler instance (state is reset per query).
+    let compiled = compiler.compile_query(&select)?;
     println!(
         "{} -- {} parameters",
         compiled.sql,
