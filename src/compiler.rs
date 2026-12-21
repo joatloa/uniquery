@@ -113,8 +113,23 @@ fn foreign_action(action: OnModifyForeignAction) -> &'static str {
 /// Shared compiler behavior. Dialects keep their output buffer and parameters
 /// on the dialect value and provide the few engine-specific formatting hooks.
 pub trait SqlCompiler: OperationNodeVisitor {
-    // ----- Dialect state
+    // ----- Compile
+    fn compile_query(root: &OperationNode) -> Result<CompiledQuery, CompileError>;
+    /// Compiles the AST once into reusable SQL with positional parameter slots.
+    ///
+    /// The values present in the AST determine the SQL's parameter layout and
+    /// count, but are not retained by the returned template. Supply execution-
+    /// specific values with [`CompiledQueryTemplate::bind`].
+    fn compile_query_template(root: &OperationNode) -> Result<CompiledQueryTemplate, CompileError> {
+        let compiled = Self::compile_query(root)?;
 
+        Ok(CompiledQueryTemplate {
+            sql: compiled.sql,
+            parameter_count: compiled.parameters.len(),
+        })
+    }
+
+    // ----- Dialect state
     fn sql(&self) -> &str;
     fn sql_mut(&mut self) -> &mut String;
     fn parameters(&self) -> &[SqlValue];
@@ -177,7 +192,6 @@ pub trait SqlCompiler: OperationNodeVisitor {
     }
 
     // ----- Shared compiler API (implemented by DefaultSqlCompiler)
-
     fn append(&mut self, value: &str);
     fn num_parameters(&self) -> usize;
     fn set_error(&mut self, message: impl Into<String>);
@@ -192,24 +206,6 @@ pub trait SqlCompiler: OperationNodeVisitor {
     fn emit_list_with<T>(&mut self, nodes: &[T], separator: &str)
     where
         T: Clone + Into<OperationNode>;
-    fn compile_query(&mut self, root: &OperationNode) -> Result<CompiledQuery, CompileError>;
-
-    /// Compiles the AST once into reusable SQL with positional parameter slots.
-    ///
-    /// The values present in the AST determine the SQL's parameter layout and
-    /// count, but are not retained by the returned template. Supply execution-
-    /// specific values with [`CompiledQueryTemplate::bind`].
-    fn compile_query_template(
-        &mut self,
-        root: &OperationNode,
-    ) -> Result<CompiledQueryTemplate, CompileError> {
-        let compiled = self.compile_query(root)?;
-
-        Ok(CompiledQueryTemplate {
-            sql: compiled.sql,
-            parameter_count: compiled.parameters.len(),
-        })
-    }
 }
 
 // -------------------- Shared Compiler Implementations --------------------
@@ -1085,6 +1081,24 @@ reimpl! {
     }
 
     template DefaultSqlCompiler {
+        fn compile_query(root: &OperationNode) -> Result<CompiledQuery, CompileError> {
+            let mut compiler = Self::default();
+
+            let control = walk_node_at(&mut compiler, root);
+
+            if control == VisitControl::Break && compiler.error.is_none() {
+                compiler.set_error("SQL compilation stopped unexpectedly");
+            }
+
+            if let Some(error) = compiler.error.take() {
+                return Err(CompileError(error));
+            }
+
+            Ok(CompiledQuery {
+                sql: compiler.sql,
+                parameters: compiler.parameters,
+            })
+        }
         fn sql(&self) -> &str {
             &self.sql
         }
@@ -1136,17 +1150,6 @@ reimpl! {
                 if index > 0 { self.append(separator); }
                 self.emit(node);
             }
-        }
-        fn compile_query(&mut self, root: &OperationNode) -> Result<CompiledQuery, CompileError> {
-            self.sql.clear();
-            self.parameters.clear();
-            self.error = None;
-            let control = walk_node_at(self, root);
-            if control == VisitControl::Break && self.error.is_none() {
-                self.set_error("SQL compilation stopped unexpectedly");
-            }
-            if let Some(error) = self.error.take() { return Err(CompileError(error)); }
-            Ok(CompiledQuery { sql: self.sql.clone(), parameters: self.parameters.clone() })
         }
     }
 

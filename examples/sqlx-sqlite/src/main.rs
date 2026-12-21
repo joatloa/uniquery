@@ -51,8 +51,7 @@ async fn main() -> Result<(), BoxDynError> {
         .into();
 
     // Compiled by uniquery's shared SQLite dialect.
-    let mut compiler = SqliteDialect::default();
-    let compiled = compiler.compile_query(&insert)?;
+    let compiled = SqliteDialect::compile_query(&insert)?;
     println!(
         "{} -- {} parameters",
         compiled.sql,
@@ -74,7 +73,7 @@ async fn main() -> Result<(), BoxDynError> {
     // Compile the AST once. The resulting template can be reused with
     // different parameter values without walking the AST or generating SQL
     // again.
-    let template = compiler.compile_query_template(&select)?;
+    let template = SqliteDialect::compile_query_template(&select)?;
     println!(
         "{} -- {} parameter slots",
         template.sql(),

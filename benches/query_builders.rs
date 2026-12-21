@@ -91,13 +91,7 @@ fn bench_pair<TS>(
     group.bench_function("uniquery", |b| {
         b.iter(|| {
             let node = black_box(uniquery_build());
-            let mut compiler = MysqlDialect::default();
-
-            black_box(
-                compiler
-                    .compile_query(&node)
-                    .expect("Uniquery compilation failed"),
-            )
+            black_box(MysqlDialect::compile_query(&node).expect("Uniquery compilation failed"))
         })
     });
     group.bench_function("sea_query", |b| {
@@ -116,12 +110,9 @@ fn bench_pair<TS>(
     let mut group = c.benchmark_group(format!("{query_name}/compile_only"));
 
     group.bench_function("uniquery", |b| {
-        let mut compiler = MysqlDialect::default();
-
         b.iter(|| {
             black_box(
-                compiler
-                    .compile_query(black_box(&uniquery_node))
+                MysqlDialect::compile_query(black_box(&uniquery_node))
                     .expect("Uniquery compilation failed"),
             )
         })

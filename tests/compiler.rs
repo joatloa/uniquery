@@ -1,7 +1,7 @@
 //! SQL compilation tests for the shared dialect compilers.
 
 mod common;
-use common::{test_identifier, test_value};
+use common::test_value;
 use uniquery::{
     builder::*,
     compiler::{MysqlDialect, PostgresDialect, SqlCompiler, SqliteDialect},
@@ -21,8 +21,7 @@ fn select_with_parameter() -> OperationNode {
 
 #[test]
 fn sqlite_compiles_query_and_uses_question_mark_parameters() {
-    let mut compiler = SqliteDialect::default();
-    let compiled = compiler.compile_query(&select_with_parameter()).unwrap();
+    let compiled = SqliteDialect::compile_query(&select_with_parameter()).unwrap();
 
     assert_eq!(
         compiled.sql,
@@ -33,13 +32,10 @@ fn sqlite_compiles_query_and_uses_question_mark_parameters() {
 
 #[test]
 fn sqlite_compiles_default_insert_value_as_null() {
-    let mut compiler = SqliteDialect::default();
-
-    let compiled = compiler
-        .compile_query(&OperationNode::DefaultInsertValueNode(
-            DefaultInsertValueNode,
-        ))
-        .unwrap();
+    let compiled = SqliteDialect::compile_query(&OperationNode::DefaultInsertValueNode(
+        DefaultInsertValueNode,
+    ))
+    .unwrap();
 
     assert_eq!(compiled.sql, "null");
 }
@@ -48,8 +44,7 @@ fn sqlite_compiles_default_insert_value_as_null() {
 
 #[test]
 fn mysql_uses_backticks_and_question_mark_parameters() {
-    let mut compiler = MysqlDialect::default();
-    let compiled = compiler.compile_query(&select_with_parameter()).unwrap();
+    let compiled = MysqlDialect::compile_query(&select_with_parameter()).unwrap();
 
     assert_eq!(compiled.sql, "select `id` from `users` where `age` > ?");
     assert_eq!(compiled.parameters, vec![SqlValue::Int(18)]);
@@ -57,14 +52,12 @@ fn mysql_uses_backticks_and_question_mark_parameters() {
 
 #[test]
 fn mysql_escapes_backslashes_and_quotes_in_immediate_strings() {
-    let mut compiler = MysqlDialect::default();
-
     let root = OperationNode::ValueNode(ValueNode {
         value: SqlValue::String("a\\b'c".into()),
         immediate: Some(true),
     });
 
-    let compiled = compiler.compile_query(&root).unwrap();
+    let compiled = MysqlDialect::compile_query(&root).unwrap();
 
     assert_eq!(compiled.sql, "'a\\\\b''c'");
 }
@@ -73,8 +66,7 @@ fn mysql_escapes_backslashes_and_quotes_in_immediate_strings() {
 
 #[test]
 fn postgres_uses_numbered_parameters() {
-    let mut compiler = PostgresDialect::default();
-    let compiled = compiler.compile_query(&select_with_parameter()).unwrap();
+    let compiled = PostgresDialect::compile_query(&select_with_parameter()).unwrap();
 
     assert_eq!(
         compiled.sql,
@@ -85,8 +77,6 @@ fn postgres_uses_numbered_parameters() {
 
 #[test]
 fn postgres_numbers_multiple_parameters_in_order() {
-    let mut compiler = PostgresDialect::default();
-
     let root = OperationNode::ValueListNode(ValueListNode {
         values: vec![
             OperationNode::ValueNode(test_value(SqlValue::Int(1))),
@@ -94,7 +84,7 @@ fn postgres_numbers_multiple_parameters_in_order() {
         ],
     });
 
-    let compiled = compiler.compile_query(&root).unwrap();
+    let compiled = PostgresDialect::compile_query(&root).unwrap();
 
     assert_eq!(compiled.sql, "($1, $2)");
     assert_eq!(
@@ -103,32 +93,11 @@ fn postgres_numbers_multiple_parameters_in_order() {
     );
 }
 
-// -------------------- Compiler State --------------------
-
-#[test]
-fn compilation_resets_state_between_queries() {
-    let mut compiler = PostgresDialect::default();
-
-    let first = compiler.compile_query(&select_with_parameter()).unwrap();
-
-    let second = compiler
-        .compile_query(&OperationNode::IdentifierNode(test_identifier("plain")))
-        .unwrap();
-
-    assert_eq!(first.parameters, vec![SqlValue::Int(18)]);
-    assert!(second.parameters.is_empty());
-    assert_eq!(second.sql, "\"plain\"");
-}
-
 // -------------------- Compiled Query Templates --------------------
 
 #[test]
 fn compiled_query_template_reuses_sql_with_different_parameters() {
-    let mut compiler = PostgresDialect::default();
-
-    let template = compiler
-        .compile_query_template(&select_with_parameter())
-        .unwrap();
+    let template = PostgresDialect::compile_query_template(&select_with_parameter()).unwrap();
 
     assert_eq!(
         template.sql(),
@@ -146,11 +115,7 @@ fn compiled_query_template_reuses_sql_with_different_parameters() {
 
 #[test]
 fn compiled_query_template_rejects_wrong_parameter_count() {
-    let mut compiler = PostgresDialect::default();
-
-    let template = compiler
-        .compile_query_template(&select_with_parameter())
-        .unwrap();
+    let template = PostgresDialect::compile_query_template(&select_with_parameter()).unwrap();
 
     let error = template.bind(vec![]).unwrap_err();
 
