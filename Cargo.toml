@@ -7,14 +7,20 @@ authors = ["joatloa"]
 license = "MIT"
 repository = "https://github.com/joatloa/uniquery"
 description = "A type-safe SQL query builder and compiler for Rust."
-keywords = ["sql", "query-builder", "database", "ast"]
+keywords = ["sql", "query-builder", "rust", "database", "ast"]
 categories = ["database", "development-tools"]
 
 [workspace]
 resolver = "3"
-members = [
-    "examples/sqlx-sqlite",
-]
+members = ["examples/sqlx-sqlite"]
 
 [dependencies]
 redundancy = "0.1.2"
+
+[dev-dependencies]
+criterion = "0.5.1"
+sea-query = { version = "0.32.7", features = ["backend-mysql"] }
+
+[[bench]]
+name = "query_builders"
+harness = false
