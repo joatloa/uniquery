@@ -1,11 +1,13 @@
 [package]
 name = "uniquery"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 authors = ["joatloa"]
 license = "MIT"
+readme = "README.md"
 repository = "https://github.com/joatloa/uniquery"
+documentation = "https://docs.rs/uniquery"
 description = "A type-safe SQL query builder and compiler for Rust."
 keywords = ["sql", "query-builder", "rust", "database", "ast"]
 categories = ["database", "development-tools"]
