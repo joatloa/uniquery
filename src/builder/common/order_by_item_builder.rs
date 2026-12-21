@@ -116,24 +116,24 @@ impl OrderByItemBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &OrderByItemNode {
+    pub fn inner(&self) -> &OrderByItemNode {
         &self.node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> OrderByItemNode {
+    pub fn into_inner(self) -> OrderByItemNode {
         self.node
     }
 }
 
 impl From<OrderByItemBuilder> for OrderByItemNode {
     fn from(builder: OrderByItemBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }

@@ -64,8 +64,7 @@ fn identifier_names(node: &OperationNode) -> Vec<String> {
 
 #[test]
 fn transformer_modifies_nested_children_and_preserves_source_and_untouched_fields() {
-    let query: OperationNode = SelectQueryBuilder::new()
-        .from_many([table("users"), table("accounts")])
+    let query: OperationNode = SelectQueryBuilder::from_many(["users", "accounts"])
         .select_many(["first", "second"])
         .where_(col("left").eq(41))
         .into();
@@ -155,7 +154,7 @@ fn transformer_modifies_nested_children_and_preserves_source_and_untouched_field
 
 #[test]
 fn transformer_override_can_reuse_default_recursion_and_customize_result() {
-    let query: OperationNode = SelectQueryBuilder::new()
+    let query: OperationNode = SelectQueryBuilder::default()
         .select(test_col("kept"))
         .where_(col("active").eq(true))
         .into();
@@ -183,15 +182,15 @@ fn transformer_override_can_reuse_default_recursion_and_customize_result() {
 
 #[test]
 fn transformer_preserves_absent_optional_fields_and_empty_collections() {
-    let absent = SelectQueryBuilder::new().into_operation_node();
+    let absent = SelectQueryBuilder::default().into_inner();
 
-    let present_empty = SelectQueryBuilder::new()
+    let present_empty = SelectQueryBuilder::default()
         .select_many(std::iter::empty::<SelectionNode>())
         .with(WithNode {
             expressions: vec![],
             recursive: None,
         })
-        .into_operation_node();
+        .into_inner();
 
     let absent: OperationNode = absent.into();
     let present_empty: OperationNode = present_empty.into();
@@ -250,10 +249,10 @@ fn transformer_preserves_absent_optional_fields_and_empty_collections() {
 
 #[test]
 fn transformer_recurses_through_nested_set_operation_queries() {
-    let mut query: OperationNode = SelectQueryBuilder::new().select("deep").into();
+    let mut query: OperationNode = SelectQueryBuilder::default().select("deep").into();
 
     for i in 0..3 {
-        query = SelectQueryBuilder::new()
+        query = SelectQueryBuilder::default()
             .set_operation(SetOperationNode {
                 operator: SetOperator::Union,
                 expression: Box::new(query),

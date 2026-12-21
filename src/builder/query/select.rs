@@ -7,20 +7,6 @@ pub struct SelectQueryBuilder {
 
 impl Default for SelectQueryBuilder {
     fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl SelectQueryBuilder {
-    // ---------- Construction
-
-    /// Creates a builder from the supplied node or required input.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let builder = SelectQueryBuilder::new(/* required input */);
-    /// ```
-    pub fn new() -> Self {
         Self {
             node: SelectQueryNode {
                 from: None,
@@ -43,87 +29,55 @@ impl SelectQueryBuilder {
             },
         }
     }
-    /// Adds a table to the statement’s FROM clause.
+}
+
+impl SelectQueryBuilder {
+    // ---------- Construction
+
+    /// Adds a table to the statement's FROM clause.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let query = builder.from("users");
+    /// let query = SelectQueryBuilder::from("users");
     /// ```
-    pub fn from(mut self, source: impl Into<TableNode>) -> Self {
-        self.node
+    pub fn from(source: impl Into<TableNode>) -> Self {
+        let mut builder = Self::default();
+
+        builder
+            .node
             .from
             .get_or_insert_with(|| FromNode { froms: Vec::new() })
             .froms
             .push(source.into().into());
-        self
+
+        builder
     }
-    /// Adds an arbitrary operation node to the FROM clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.from_node(/* arguments */);
-    /// ```
-    pub fn from_node(mut self, source: impl Into<OperationNode>) -> Self {
-        self.node
-            .from
-            .get_or_insert_with(|| FromNode { froms: Vec::new() })
-            .froms
-            .push(source.into());
-        self
-    }
-    /// Adds multiple operation-node sources to the FROM clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let query = builder.from_many(["users", "accounts"]);
-    /// ```
-    pub fn from_many<I, S>(mut self, sources: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<OperationNode>,
-    {
-        self.node
-            .from
-            .get_or_insert_with(|| FromNode { froms: Vec::new() })
-            .froms
-            .extend(sources.into_iter().map(Into::into));
-        self
-    }
+
     /// Adds multiple tables to the FROM clause.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let query = builder.from_tables(["users", "accounts"]);
+    /// let query = SelectQueryBuilder::from_many(["users", "accounts"]);
     /// ```
-    pub fn from_tables<I, T>(mut self, sources: I) -> Self
+    pub fn from_many<I, T>(sources: I) -> Self
     where
         I: IntoIterator<Item = T>,
         T: Into<TableNode>,
     {
-        self.node
+        let mut builder = Self::default();
+
+        builder
+            .node
             .from
             .get_or_insert_with(|| FromNode { froms: Vec::new() })
             .froms
             .extend(sources.into_iter().map(|source| source.into().into()));
-        self
+
+        builder
     }
 
-    // ---------- Selection and Modifiers
+    // ---------- Selection
 
-    /// Sets DISTINCT ON expressions from operation nodes.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.distinct_on_exprs(/* arguments */);
-    /// ```
-    pub fn distinct_on_exprs<I, E>(mut self, expressions: I) -> Self
-    where
-        I: IntoIterator<Item = E>,
-        E: Into<OperationNode>,
-    {
-        self.node.distinct_on = Some(expressions.into_iter().map(Into::into).collect());
-        self
-    }
     /// Appends one selection to the SELECT list.
     ///
     /// # Example
@@ -137,6 +91,7 @@ impl SelectQueryBuilder {
             .push(selection.into());
         self
     }
+
     /// Appends multiple selections to the SELECT list.
     ///
     /// # Example
@@ -154,6 +109,7 @@ impl SelectQueryBuilder {
             .extend(selections.into_iter().map(Into::into));
         self
     }
+
     /// Appends an unqualified `*` selection.
     ///
     /// # Example
@@ -169,11 +125,12 @@ impl SelectQueryBuilder {
             });
         self
     }
+
     /// Appends a qualified `table.*` selection.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let configured = builder.select_all_from(/* arguments */);
+    /// let configured = builder.select_all_from("users");
     /// ```
     pub fn select_all_from(mut self, table: impl Into<TableNode>) -> Self {
         let reference = ReferenceNode {
@@ -188,11 +145,14 @@ impl SelectQueryBuilder {
             });
         self
     }
-    /// Marks the aggregate expression as DISTINCT.
+
+    // ---------- Distinct
+
+    /// Marks the SELECT statement as DISTINCT.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let expression = builder.distinct();
+    /// let query = builder.distinct();
     /// ```
     pub fn distinct(mut self) -> Self {
         self.node
@@ -205,6 +165,7 @@ impl SelectQueryBuilder {
             });
         self
     }
+
     /// Sets the DISTINCT ON reference expressions.
     ///
     /// # Example
@@ -225,6 +186,21 @@ impl SelectQueryBuilder {
         self
     }
 
+    /// Sets DISTINCT ON expressions from operation nodes.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.distinct_on_exprs(/* arguments */);
+    /// ```
+    pub fn distinct_on_exprs<I, E>(mut self, expressions: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: Into<OperationNode>,
+    {
+        self.node.distinct_on = Some(expressions.into_iter().map(Into::into).collect());
+        self
+    }
+
     // ---------- Joins
 
     /// Appends a JOIN clause.
@@ -241,7 +217,7 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Conditions
+    // ---------- Filtering
 
     /// Sets the WHERE expression.
     ///
@@ -255,6 +231,7 @@ impl SelectQueryBuilder {
         });
         self
     }
+
     /// Adds a comparison with a value on the right-hand side.
     ///
     /// # Example
@@ -274,6 +251,7 @@ impl SelectQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a comparison between two column references.
     ///
     /// # Example
@@ -293,6 +271,7 @@ impl SelectQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IN predicate for the supplied values.
     ///
     /// # Example
@@ -319,6 +298,7 @@ impl SelectQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a NOT IN predicate for the supplied values.
     ///
     /// # Example
@@ -345,6 +325,7 @@ impl SelectQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IS NULL predicate.
     ///
     /// # Example
@@ -369,6 +350,7 @@ impl SelectQueryBuilder {
             ),
         })
     }
+
     /// Adds an IS NOT NULL predicate.
     ///
     /// # Example
@@ -393,6 +375,87 @@ impl SelectQueryBuilder {
             ),
         })
     }
+
+    // ---------- Grouping
+
+    /// Appends a reference to the GROUP BY clause.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.group_by(/* arguments */);
+    /// ```
+    pub fn group_by(mut self, expression: impl Into<ReferenceNode>) -> Self {
+        self.node
+            .group_by
+            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
+            .items
+            .push(GroupByItemNode {
+                group_by: Box::new(expression.into().into()),
+            });
+        self
+    }
+
+    /// Appends an arbitrary operation expression to GROUP BY.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.group_by_expr(/* arguments */);
+    /// ```
+    pub fn group_by_expr(mut self, expression: impl Into<OperationNode>) -> Self {
+        self.node
+            .group_by
+            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
+            .items
+            .push(GroupByItemNode {
+                group_by: Box::new(expression.into()),
+            });
+        self
+    }
+
+    /// Appends multiple operation expressions to GROUP BY.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.group_by_exprs(/* arguments */);
+    /// ```
+    pub fn group_by_exprs<I, E>(mut self, expressions: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: Into<OperationNode>,
+    {
+        self.node
+            .group_by
+            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
+            .items
+            .extend(expressions.into_iter().map(|expression| GroupByItemNode {
+                group_by: Box::new(expression.into()),
+            }));
+        self
+    }
+
+    /// Appends multiple references to GROUP BY.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let configured = builder.group_by_many(/* arguments */);
+    /// ```
+    pub fn group_by_many<I, E>(mut self, expressions: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: Into<ReferenceNode>,
+    {
+        self.node
+            .group_by
+            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
+            .items
+            .extend(expressions.into_iter().map(|e| GroupByItemNode {
+                group_by: Box::new(e.into().into()),
+            }));
+        self
+    }
+
+    // ---------- Having
+
     /// Adds a HAVING comparison against a value.
     ///
     /// # Example
@@ -417,16 +480,7 @@ impl SelectQueryBuilder {
         });
         self
     }
-    /// Sets the WHERE clause from an existing WhereNode.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.where_node(/* arguments */);
-    /// ```
-    pub fn where_node(mut self, filter: WhereNode) -> Self {
-        self.node.filter = Some(filter);
-        self
-    }
+
     /// Sets the HAVING expression.
     ///
     /// # Example
@@ -440,80 +494,7 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Ordering and Grouping
-
-    /// Appends a reference to the GROUP BY clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.group_by(/* arguments */);
-    /// ```
-    pub fn group_by(mut self, expression: impl Into<ReferenceNode>) -> Self {
-        self.node
-            .group_by
-            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
-            .items
-            .push(GroupByItemNode {
-                group_by: Box::new(expression.into().into()),
-            });
-        self
-    }
-    /// Appends an arbitrary operation expression to GROUP BY.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.group_by_expr(/* arguments */);
-    /// ```
-    pub fn group_by_expr(mut self, expression: impl Into<OperationNode>) -> Self {
-        self.node
-            .group_by
-            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
-            .items
-            .push(GroupByItemNode {
-                group_by: Box::new(expression.into()),
-            });
-        self
-    }
-    /// Appends multiple operation expressions to GROUP BY.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.group_by_exprs(/* arguments */);
-    /// ```
-    pub fn group_by_exprs<I, E>(mut self, expressions: I) -> Self
-    where
-        I: IntoIterator<Item = E>,
-        E: Into<OperationNode>,
-    {
-        self.node
-            .group_by
-            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
-            .items
-            .extend(expressions.into_iter().map(|expression| GroupByItemNode {
-                group_by: Box::new(expression.into()),
-            }));
-        self
-    }
-    /// Appends multiple references to GROUP BY.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.group_by_many(/* arguments */);
-    /// ```
-    pub fn group_by_many<I, E>(mut self, expressions: I) -> Self
-    where
-        I: IntoIterator<Item = E>,
-        E: Into<ReferenceNode>,
-    {
-        self.node
-            .group_by
-            .get_or_insert_with(|| GroupByNode { items: Vec::new() })
-            .items
-            .extend(expressions.into_iter().map(|e| GroupByItemNode {
-                group_by: Box::new(e.into().into()),
-            }));
-        self
-    }
+    // ---------- Ordering
 
     /// Appends one ORDER BY item.
     ///
@@ -529,6 +510,7 @@ impl SelectQueryBuilder {
             .push(item.into());
         self
     }
+
     /// Appends multiple ORDER BY items.
     ///
     /// # Example
@@ -548,7 +530,7 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Statement Options
+    // ---------- Pagination
 
     /// Sets the LIMIT value.
     ///
@@ -562,6 +544,7 @@ impl SelectQueryBuilder {
         });
         self
     }
+
     /// Sets LIMIT from an arbitrary operation expression.
     ///
     /// # Example
@@ -574,6 +557,7 @@ impl SelectQueryBuilder {
         });
         self
     }
+
     /// Sets the OFFSET value.
     ///
     /// # Example
@@ -586,6 +570,7 @@ impl SelectQueryBuilder {
         });
         self
     }
+
     /// Sets OFFSET from an arbitrary operation expression.
     ///
     /// # Example
@@ -618,6 +603,7 @@ impl SelectQueryBuilder {
             .push(expression.into());
         self
     }
+
     /// Marks the WITH clause as recursive.
     ///
     /// # Example
@@ -634,6 +620,7 @@ impl SelectQueryBuilder {
             .recursive = Some(true);
         self
     }
+
     /// Sets the WITH clause from an existing WithNode.
     ///
     /// # Example
@@ -645,7 +632,7 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Configuration
+    // ---------- Set Operations
 
     /// Appends a set operation such as UNION or INTERSECT.
     ///
@@ -661,7 +648,7 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Query Modifiers
+    // ---------- Fetching
 
     /// Sets the FETCH clause.
     ///
@@ -673,6 +660,9 @@ impl SelectQueryBuilder {
         self.node.fetch = Some(fetch);
         self
     }
+
+    // ---------- Query Modifiers
+
     /// Appends a modifier rendered before the main SELECT clauses.
     ///
     /// # Example
@@ -686,6 +676,7 @@ impl SelectQueryBuilder {
             .push(modifier);
         self
     }
+
     /// Appends a modifier rendered at the end of the statement.
     ///
     /// # Example
@@ -700,30 +691,33 @@ impl SelectQueryBuilder {
         self
     }
 
-    // ---------- Operation Node Access
+    // ---------- Node Access
 
     /// Borrows the operation node currently being built.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &SelectQueryNode {
+    pub fn inner(&self) -> &SelectQueryNode {
         &self.node
     }
+
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> SelectQueryNode {
+    pub fn into_inner(self) -> SelectQueryNode {
         self.node
     }
 }
 
+// ---------- Conversions
+
 impl From<SelectQueryBuilder> for OperationNode {
     fn from(builder: SelectQueryBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }

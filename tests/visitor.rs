@@ -74,8 +74,7 @@ fn visitor_recursively_visits_nested_nodes() {
         }
     }
 
-    let query: OperationNode = SelectQueryBuilder::new()
-        .from("users")
+    let query: OperationNode = SelectQueryBuilder::from("users")
         .select_many([
             SelectionNode::from("id"),
             SelectionNode::from("name"),
@@ -220,7 +219,7 @@ fn visitor_continue_skip_children_and_break_semantics() {
         }
     }
 
-    let query: OperationNode = SelectQueryBuilder::new().from("users").select("id").into();
+    let query: OperationNode = SelectQueryBuilder::from("users").select("id").into();
 
     let mut skip_select = SkipSelectChildren { visited: 0 };
 

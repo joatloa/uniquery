@@ -218,7 +218,7 @@ impl<O> AggregateFunctionBuilder<O> {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let result = builder.call(|builder| builder.into_operation_node());
+    /// let result = builder.call(|builder| builder.into_inner());
     /// ```
     pub fn call<T>(self, func: impl FnOnce(Self) -> T) -> T {
         func(self)
@@ -230,18 +230,18 @@ impl<O> AggregateFunctionBuilder<O> {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &AggregateFunctionNode {
+    pub fn inner(&self) -> &AggregateFunctionNode {
         &self.aggregate_function_node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> AggregateFunctionNode {
+    pub fn into_inner(self) -> AggregateFunctionNode {
         self.aggregate_function_node
     }
 }
@@ -301,16 +301,11 @@ impl<O> AliasedAggregateFunctionBuilder<O> {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> AliasNode {
+    pub fn inner(&self) -> AliasNode {
         AliasNode {
-            node: Box::new(
-                self.aggregate_function_builder
-                    .to_operation_node()
-                    .clone()
-                    .into(),
-            ),
+            node: Box::new(self.aggregate_function_builder.inner().clone().into()),
             alias: Box::new(
                 IdentifierNode {
                     name: self.alias.clone(),
@@ -323,11 +318,11 @@ impl<O> AliasedAggregateFunctionBuilder<O> {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> AliasNode {
+    pub fn into_inner(self) -> AliasNode {
         AliasNode {
-            node: Box::new(self.aggregate_function_builder.into_operation_node().into()),
+            node: Box::new(self.aggregate_function_builder.into_inner().into()),
             alias: Box::new(IdentifierNode { name: self.alias }.into()),
         }
     }
@@ -335,24 +330,24 @@ impl<O> AliasedAggregateFunctionBuilder<O> {
 
 impl<O> From<AggregateFunctionBuilder<O>> for OperationNode {
     fn from(builder: AggregateFunctionBuilder<O>) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }
 
 impl<O> From<AliasedAggregateFunctionBuilder<O>> for OperationNode {
     fn from(builder: AliasedAggregateFunctionBuilder<O>) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }
 
 impl<O> From<AliasedAggregateFunctionBuilder<O>> for SelectionNode {
     fn from(builder: AliasedAggregateFunctionBuilder<O>) -> Self {
-        Self::from(builder.into_operation_node())
+        Self::from(builder.into_inner())
     }
 }
 
 impl From<OverBuilder> for OverNode {
     fn from(builder: OverBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }

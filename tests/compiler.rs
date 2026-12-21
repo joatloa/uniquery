@@ -11,9 +11,8 @@ use uniquery::{
 // -------------------- Query Helpers --------------------
 
 fn select_with_parameter() -> OperationNode {
-    SelectQueryBuilder::new()
+    SelectQueryBuilder::from("users")
         .select("id")
-        .from("users")
         .where_compare("age", Operator::Gt, 18)
         .into()
 }

@@ -66,8 +66,7 @@ async fn main() -> Result<(), BoxDynError> {
     println!("inserted {} rows", inserted.rows_affected());
 
     // ---------- Select Query
-    let select: OperationNode = SelectQueryBuilder::new()
-        .from("people")
+    let select: OperationNode = SelectQueryBuilder::from("people")
         .select_many(["id", "name", "age"])
         .where_compare("age", Operator::Gt, 40)
         .into();

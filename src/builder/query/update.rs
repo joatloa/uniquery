@@ -6,15 +6,15 @@ pub struct UpdateQueryBuilder {
 }
 
 impl UpdateQueryBuilder {
-    // ---------- Construction
+    // ---------- Statement Target
 
-    /// Creates a builder from the supplied node or required input.
+    /// Creates a builder targeting the supplied table.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let builder = UpdateQueryBuilder::new(/* required input */);
+    /// let builder = UpdateQueryBuilder::table("users");
     /// ```
-    pub fn new(table: impl Into<TableNode>) -> Self {
+    pub fn table(table: impl Into<TableNode>) -> Self {
         Self {
             node: UpdateQueryNode {
                 table: Some(Box::new(table.into().into())),
@@ -33,62 +33,6 @@ impl UpdateQueryBuilder {
             },
         }
     }
-    /// Creates a builder from an existing operation node.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let builder = UpdateQueryBuilder::new(/* required input */);
-    /// ```
-    pub fn new_node(table: impl Into<OperationNode>) -> Self {
-        Self::new_from_operation_node(table.into())
-    }
-    fn new_from_operation_node(table: OperationNode) -> Self {
-        Self {
-            node: UpdateQueryNode {
-                table: Some(Box::new(table)),
-                from: None,
-                joins: None,
-                filter: None,
-                updates: None,
-                returning: None,
-                with: None,
-                explain: None,
-                end_modifiers: None,
-                limit: None,
-                top: None,
-                output: None,
-                order_by: None,
-            },
-        }
-    }
-    /// Adds a table to the statement’s FROM clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let query = builder.from("users");
-    /// ```
-    pub fn from(mut self, source: impl Into<TableNode>) -> Self {
-        self.node
-            .from
-            .get_or_insert_with(|| FromNode { froms: Vec::new() })
-            .froms
-            .push(source.into().into());
-        self
-    }
-    /// Adds an arbitrary operation node to the FROM clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.from_node(/* arguments */);
-    /// ```
-    pub fn from_node(mut self, source: impl Into<OperationNode>) -> Self {
-        self.node
-            .from
-            .get_or_insert_with(|| FromNode { froms: Vec::new() })
-            .froms
-            .push(source.into());
-        self
-    }
 
     // ---------- Joins
 
@@ -106,7 +50,7 @@ impl UpdateQueryBuilder {
         self
     }
 
-    // ---------- Conditions
+    // ---------- Filtering
 
     /// Sets the WHERE expression.
     ///
@@ -120,6 +64,7 @@ impl UpdateQueryBuilder {
         });
         self
     }
+
     /// Adds a comparison with a value on the right-hand side.
     ///
     /// # Example
@@ -139,6 +84,7 @@ impl UpdateQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a comparison between two column references.
     ///
     /// # Example
@@ -158,6 +104,7 @@ impl UpdateQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IN predicate for the supplied values.
     ///
     /// # Example
@@ -187,6 +134,7 @@ impl UpdateQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a NOT IN predicate for the supplied values.
     ///
     /// # Example
@@ -216,6 +164,7 @@ impl UpdateQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IS NULL predicate.
     ///
     /// # Example
@@ -241,7 +190,7 @@ impl UpdateQueryBuilder {
         })
     }
 
-    // ---------- Updates
+    // ---------- Column Updates
 
     /// Appends one column update.
     ///
@@ -256,6 +205,7 @@ impl UpdateQueryBuilder {
             .push(update.into());
         self
     }
+
     /// Sets a column to a value expression.
     ///
     /// # Example
@@ -268,13 +218,14 @@ impl UpdateQueryBuilder {
             value: Box::new(value.into().into()),
         })
     }
+
     /// Appends multiple column updates.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let configured = builder.set_many(/* arguments */);
+    /// let configured = builder.set_columns(/* arguments */);
     /// ```
-    pub fn set_many<I, U>(mut self, updates: I) -> Self
+    pub fn set_columns<I, U>(mut self, updates: I) -> Self
     where
         I: IntoIterator<Item = U>,
         U: Into<ColumnUpdateNode>,
@@ -298,6 +249,7 @@ impl UpdateQueryBuilder {
         self.node.returning = Some(returning);
         self
     }
+
     /// Sets RETURNING from multiple selections.
     ///
     /// # Example
@@ -328,7 +280,7 @@ impl UpdateQueryBuilder {
         self
     }
 
-    // ---------- Ordering and Grouping
+    // ---------- Ordering
 
     /// Appends one ORDER BY item.
     ///
@@ -345,7 +297,7 @@ impl UpdateQueryBuilder {
         self
     }
 
-    // ---------- Statement Options
+    // ---------- Pagination
 
     /// Sets the LIMIT value.
     ///
@@ -359,6 +311,7 @@ impl UpdateQueryBuilder {
         });
         self
     }
+
     /// Sets LIMIT from an arbitrary operation expression.
     ///
     /// # Example
@@ -371,6 +324,9 @@ impl UpdateQueryBuilder {
         });
         self
     }
+
+    // ---------- Query Options
+
     /// Sets the EXPLAIN options for the statement.
     ///
     /// # Example
@@ -382,30 +338,33 @@ impl UpdateQueryBuilder {
         self
     }
 
-    // ---------- Operation Node Access
+    // ---------- Node Access
 
     /// Borrows the operation node currently being built.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &UpdateQueryNode {
+    pub fn inner(&self) -> &UpdateQueryNode {
         &self.node
     }
+
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> UpdateQueryNode {
+    pub fn into_inner(self) -> UpdateQueryNode {
         self.node
     }
 }
 
+// ---------- Conversions
+
 impl From<UpdateQueryBuilder> for OperationNode {
     fn from(builder: UpdateQueryBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }

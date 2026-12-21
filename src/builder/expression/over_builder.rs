@@ -105,7 +105,7 @@ impl OverBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let result = builder.call(|builder| builder.into_operation_node());
+    /// let result = builder.call(|builder| builder.into_inner());
     /// ```
     pub fn call<T>(self, func: impl FnOnce(Self) -> T) -> T {
         func(self)
@@ -117,18 +117,18 @@ impl OverBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &OverNode {
+    pub fn inner(&self) -> &OverNode {
         &self.over_node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> OverNode {
+    pub fn into_inner(self) -> OverNode {
         self.over_node
     }
 }

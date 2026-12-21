@@ -8,16 +8,18 @@ pub struct DeleteQueryBuilder {
 impl DeleteQueryBuilder {
     // ---------- Construction
 
-    /// Creates a builder from the supplied node or required input.
+    /// Starts a DELETE statement targeting the supplied table.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let builder = DeleteQueryBuilder::new(/* required input */);
+    /// let builder = DeleteQueryBuilder::from("users");
     /// ```
-    pub fn new(from: FromNode) -> Self {
+    pub fn from(source: impl Into<TableNode>) -> Self {
         Self {
             node: DeleteQueryNode {
-                from,
+                from: FromNode {
+                    froms: vec![source.into().into()],
+                },
                 using: None,
                 joins: None,
                 filter: None,
@@ -32,33 +34,14 @@ impl DeleteQueryBuilder {
             },
         }
     }
-    /// Adds a table to the statement’s FROM clause.
+
+    // ---------- Source
+
+    /// Sets the tables used by the USING clause.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let query = builder.from("users");
-    /// ```
-    pub fn from(source: impl Into<TableNode>) -> Self {
-        Self::new(FromNode {
-            froms: vec![source.into().into()],
-        })
-    }
-    /// Adds an arbitrary operation node to the FROM clause.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.from_node(/* arguments */);
-    /// ```
-    pub fn from_node(source: impl Into<OperationNode>) -> Self {
-        Self::new(FromNode {
-            froms: vec![source.into()],
-        })
-    }
-    /// Sets the tables or join source used by the statement.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.using(/* arguments */);
+    /// let configured = builder.using(["accounts", "profiles"]);
     /// ```
     pub fn using<I, T>(mut self, tables: I) -> Self
     where
@@ -73,6 +56,7 @@ impl DeleteQueryBuilder {
         });
         self
     }
+
     /// Sets the USING clause from existing operation nodes.
     ///
     /// # Example
@@ -102,7 +86,7 @@ impl DeleteQueryBuilder {
         self
     }
 
-    // ---------- Conditions
+    // ---------- Filtering
 
     /// Sets the WHERE expression.
     ///
@@ -116,6 +100,7 @@ impl DeleteQueryBuilder {
         });
         self
     }
+
     /// Adds a comparison with a value on the right-hand side.
     ///
     /// # Example
@@ -135,6 +120,7 @@ impl DeleteQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a comparison between two column references.
     ///
     /// # Example
@@ -154,6 +140,7 @@ impl DeleteQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IN predicate for the supplied values.
     ///
     /// # Example
@@ -183,6 +170,7 @@ impl DeleteQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds a NOT IN predicate for the supplied values.
     ///
     /// # Example
@@ -212,6 +200,7 @@ impl DeleteQueryBuilder {
         };
         self.where_(expression)
     }
+
     /// Adds an IS NULL predicate.
     ///
     /// # Example
@@ -249,6 +238,7 @@ impl DeleteQueryBuilder {
         self.node.returning = Some(returning);
         self
     }
+
     /// Sets RETURNING from multiple selections.
     ///
     /// # Example
@@ -279,7 +269,7 @@ impl DeleteQueryBuilder {
         self
     }
 
-    // ---------- Ordering and Grouping
+    // ---------- Ordering
 
     /// Appends one ORDER BY item.
     ///
@@ -296,7 +286,7 @@ impl DeleteQueryBuilder {
         self
     }
 
-    // ---------- Statement Options
+    // ---------- Pagination
 
     /// Sets the LIMIT value.
     ///
@@ -310,6 +300,7 @@ impl DeleteQueryBuilder {
         });
         self
     }
+
     /// Sets LIMIT from an arbitrary operation expression.
     ///
     /// # Example
@@ -322,6 +313,9 @@ impl DeleteQueryBuilder {
         });
         self
     }
+
+    // ---------- Statement Options
+
     /// Sets the EXPLAIN options for the statement.
     ///
     /// # Example
@@ -333,30 +327,33 @@ impl DeleteQueryBuilder {
         self
     }
 
-    // ---------- Operation Node Access
+    // ---------- Node Access
 
     /// Borrows the operation node currently being built.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &DeleteQueryNode {
+    pub fn inner(&self) -> &DeleteQueryNode {
         &self.node
     }
+
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> DeleteQueryNode {
+    pub fn into_inner(self) -> DeleteQueryNode {
         self.node
     }
 }
 
+// ---------- Conversions
+
 impl From<DeleteQueryBuilder> for OperationNode {
     fn from(builder: DeleteQueryBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }

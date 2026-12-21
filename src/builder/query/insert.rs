@@ -8,7 +8,7 @@ pub struct InsertQueryBuilder {
 impl InsertQueryBuilder {
     // ---------- Construction
 
-    /// Starts an INSERT or MERGE statement for the supplied target.
+    /// Starts an INSERT statement for the supplied target table.
     ///
     /// # Example
     /// ```rust,ignore
@@ -35,9 +35,9 @@ impl InsertQueryBuilder {
         }
     }
 
-    // ---------- Columns and Values
+    // ---------- Columns
 
-    /// Sets the CTE column names.
+    /// Sets the target columns for the INSERT statement.
     ///
     /// # Example
     /// ```rust,ignore
@@ -65,6 +65,7 @@ impl InsertQueryBuilder {
         self.node.default_values = Some(false);
         self
     }
+
     /// Appends one row of values to the INSERT statement.
     ///
     /// # Example
@@ -88,6 +89,7 @@ impl InsertQueryBuilder {
 
         self
     }
+
     /// Appends multiple rows of values to the INSERT statement.
     ///
     /// # Example
@@ -112,6 +114,7 @@ impl InsertQueryBuilder {
 
         self
     }
+
     /// Sets the VALUES expression from an existing operation node.
     ///
     /// # Example
@@ -123,6 +126,7 @@ impl InsertQueryBuilder {
         self.node.default_values = Some(false);
         self
     }
+
     /// Configures the INSERT statement to use DEFAULT VALUES.
     ///
     /// # Example
@@ -146,6 +150,7 @@ impl InsertQueryBuilder {
         self.node.returning = Some(returning);
         self
     }
+
     /// Sets RETURNING from multiple selections.
     ///
     /// # Example
@@ -175,6 +180,7 @@ impl InsertQueryBuilder {
         self.node.on_conflict = Some(conflict.into());
         self
     }
+
     /// Sets the ON DUPLICATE KEY clause.
     ///
     /// # Example
@@ -211,6 +217,7 @@ impl InsertQueryBuilder {
         self.node.replace = Some(true);
         self
     }
+
     /// Sets the EXPLAIN options for the statement.
     ///
     /// # Example
@@ -222,24 +229,25 @@ impl InsertQueryBuilder {
         self
     }
 
-    // ---------- Operation Node Access
+    // ---------- Node Access
 
     /// Borrows the operation node currently being built.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &InsertQueryNode {
+    pub fn inner(&self) -> &InsertQueryNode {
         &self.node
     }
+
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> InsertQueryNode {
+    pub fn into_inner(self) -> InsertQueryNode {
         self.node
     }
 
@@ -258,10 +266,10 @@ impl InsertQueryBuilder {
     }
 }
 
-// -------------------- Conversions --------------------
+// ---------- Conversions
 
 impl From<InsertQueryBuilder> for OperationNode {
     fn from(builder: InsertQueryBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }

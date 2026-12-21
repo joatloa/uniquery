@@ -73,32 +73,32 @@ impl CteBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &CommonTableExpressionNode {
+    pub fn inner(&self) -> &CommonTableExpressionNode {
         &self.node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> CommonTableExpressionNode {
+    pub fn into_inner(self) -> CommonTableExpressionNode {
         self.node
     }
 }
 
 impl From<CteBuilder> for CommonTableExpressionNode {
     fn from(builder: CteBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }
 
 impl From<CteBuilder> for WithNode {
     fn from(builder: CteBuilder) -> Self {
         Self {
-            expressions: vec![builder.into_operation_node()],
+            expressions: vec![builder.into_inner()],
             recursive: None,
         }
     }

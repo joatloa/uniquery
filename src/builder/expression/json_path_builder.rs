@@ -174,9 +174,9 @@ impl TraversedJSONPathBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> OperationNode {
+    pub fn inner(&self) -> OperationNode {
         match &self.node {
             JSONPathSource::ReferenceNode(node) => node.clone().into(),
             JSONPathSource::Path(node) => node.clone().into(),
@@ -186,9 +186,9 @@ impl TraversedJSONPathBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> OperationNode {
+    pub fn into_inner(self) -> OperationNode {
         match self.node {
             JSONPathSource::ReferenceNode(node) => node.into(),
             JSONPathSource::Path(node) => node.into(),
@@ -212,9 +212,9 @@ impl AliasedJSONPathBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> AliasNode {
+    pub fn inner(&self) -> AliasNode {
         let node = match &self.node {
             JSONPathSource::ReferenceNode(node) => node.clone().into(),
             JSONPathSource::Path(node) => node.clone().into(),
@@ -234,9 +234,9 @@ impl AliasedJSONPathBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> AliasNode {
+    pub fn into_inner(self) -> AliasNode {
         let node = match self.node {
             JSONPathSource::ReferenceNode(node) => node.into(),
             JSONPathSource::Path(node) => node.into(),
@@ -274,16 +274,16 @@ impl From<i32> for JSONPathIndex {
 
 impl From<TraversedJSONPathBuilder> for OperationNode {
     fn from(builder: TraversedJSONPathBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }
 impl From<AliasedJSONPathBuilder> for OperationNode {
     fn from(builder: AliasedJSONPathBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }
 impl From<AliasedJSONPathBuilder> for SelectionNode {
     fn from(builder: AliasedJSONPathBuilder) -> Self {
-        Self::from(builder.into_operation_node())
+        Self::from(builder.into_inner())
     }
 }

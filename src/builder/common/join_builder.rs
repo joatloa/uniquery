@@ -108,24 +108,24 @@ impl JoinBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &JoinNode {
+    pub fn inner(&self) -> &JoinNode {
         &self.node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> JoinNode {
+    pub fn into_inner(self) -> JoinNode {
         self.node
     }
 }
 
 impl From<JoinBuilder> for JoinNode {
     fn from(builder: JoinBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }

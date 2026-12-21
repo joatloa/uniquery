@@ -28,6 +28,7 @@ impl MergeQueryBuilder {
             },
         }
     }
+
     /// Starts a MERGE statement targeting a table.
     ///
     /// # Example
@@ -37,6 +38,9 @@ impl MergeQueryBuilder {
     pub fn into_table(table: impl Into<TableNode>) -> Self {
         Self::into(MergeTargetNode::Table(table.into()))
     }
+
+    // ---------- Source
+
     /// Sets the tables or join source used by the statement.
     ///
     /// # Example
@@ -48,7 +52,7 @@ impl MergeQueryBuilder {
         self
     }
 
-    // ---------- Branches
+    // ---------- WHEN Clauses
 
     /// Appends a WHEN condition to the CASE expression.
     ///
@@ -60,6 +64,7 @@ impl MergeQueryBuilder {
         self.node.whens.get_or_insert_with(Vec::new).push(when);
         self
     }
+
     /// Appends multiple WHEN branches.
     ///
     /// # Example
@@ -96,6 +101,7 @@ impl MergeQueryBuilder {
         self.node.returning = Some(returning.into());
         self
     }
+
     /// Sets RETURNING from multiple selections.
     ///
     /// # Example
@@ -113,30 +119,33 @@ impl MergeQueryBuilder {
         self
     }
 
-    // ---------- Operation Node Access
+    // ---------- Node Access
 
     /// Borrows the operation node currently being built.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &MergeQueryNode {
+    pub fn inner(&self) -> &MergeQueryNode {
         &self.node
     }
+
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> MergeQueryNode {
+    pub fn into_inner(self) -> MergeQueryNode {
         self.node
     }
 }
 
+// ---------- Conversions
+
 impl From<MergeQueryBuilder> for OperationNode {
     fn from(builder: MergeQueryBuilder) -> Self {
-        builder.into_operation_node().into()
+        builder.into_inner().into()
     }
 }

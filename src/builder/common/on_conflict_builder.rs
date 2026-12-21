@@ -138,24 +138,24 @@ impl OnConflictBuilder {
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.to_operation_node();
+    /// let node = builder.inner();
     /// ```
-    pub fn to_operation_node(&self) -> &OnConflictNode {
+    pub fn inner(&self) -> &OnConflictNode {
         &self.node
     }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_operation_node();
+    /// let node = builder.into_inner();
     /// ```
-    pub fn into_operation_node(self) -> OnConflictNode {
+    pub fn into_inner(self) -> OnConflictNode {
         self.node
     }
 }
 
 impl From<OnConflictBuilder> for OnConflictNode {
     fn from(builder: OnConflictBuilder) -> Self {
-        builder.into_operation_node()
+        builder.into_inner()
     }
 }
