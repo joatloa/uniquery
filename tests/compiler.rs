@@ -129,3 +129,27 @@ fn compiled_query_template_is_send_and_sync() {
 
     assert_send_sync::<uniquery::compiler::CompiledQueryTemplate>();
 }
+
+#[test]
+fn casts_compile_in_insert_and_update_values() {
+    let timestamp = || cast(val("2026-01-02 03:04:05"), ColumnDataType::Timestamp);
+    let row: [OperationNode; 2] = [val("a").into(), timestamp().into()];
+    let insert = InsertQueryBuilder::into("t")
+        .columns(["n", "at"])
+        .values_row_expressions(row);
+    let compiled = PostgresDialect::compile_query(&insert.into()).unwrap();
+    assert!(
+        compiled.sql.contains("($1, cast($2 as timestamp))"),
+        "{}",
+        compiled.sql
+    );
+    assert_eq!(compiled.parameters.len(), 2);
+
+    let update = UpdateQueryBuilder::table("t").set_expression("at", timestamp());
+    let compiled = PostgresDialect::compile_query(&update.into()).unwrap();
+    assert!(
+        compiled.sql.contains("cast($1 as timestamp)"),
+        "{}",
+        compiled.sql
+    );
+}

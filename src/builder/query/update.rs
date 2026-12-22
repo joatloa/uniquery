@@ -219,6 +219,18 @@ impl UpdateQueryBuilder {
         })
     }
 
+    /// Sets a column to an arbitrary expression, such as a cast.
+    pub fn set_expression(
+        self,
+        column: impl Into<ReferenceNode>,
+        expression: impl Into<OperationNode>,
+    ) -> Self {
+        self.set(ColumnUpdateNode {
+            column: Box::new(column.into().into()),
+            value: Box::new(expression.into()),
+        })
+    }
+
     /// Appends multiple column updates.
     ///
     /// # Example

@@ -90,6 +90,39 @@ impl InsertQueryBuilder {
         self
     }
 
+    /// Appends one row of arbitrary expressions, such as casts, to the INSERT
+    /// statement. Plain values can be mixed in with `val(..).into()`.
+    ///
+    /// # Example
+    /// ```rust
+    /// use uniquery::{
+    ///     builder::InsertQueryBuilder,
+    ///     node::{ColumnDataType, OperationNode, expression::cast, value::val},
+    /// };
+    ///
+    /// let row: [OperationNode; 2] = [
+    ///     val("Ada").into(),
+    ///     cast(val("2026-01-02 03:04:05"), ColumnDataType::Timestamp).into(),
+    /// ];
+    /// let query = InsertQueryBuilder::into("users")
+    ///     .columns(["name", "created_at"])
+    ///     .values_row_expressions(row);
+    /// ```
+    pub fn values_row_expressions<I, V>(mut self, values: I) -> Self
+    where
+        I: IntoIterator<Item = V>,
+        V: Into<OperationNode>,
+    {
+        let row = ValuesItemNode::ValueList(ValueListNode {
+            values: values.into_iter().map(Into::into).collect(),
+        });
+
+        self.values_node_mut().values.push(row);
+        self.node.default_values = Some(false);
+
+        self
+    }
+
     /// Appends multiple rows of values to the INSERT statement.
     ///
     /// # Example

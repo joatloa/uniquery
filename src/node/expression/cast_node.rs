@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `CastNode`.
 
 use crate::node::{
-    OperationNode,
+    ColumnDataType, DataTypeNode, OperationNode,
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
@@ -14,6 +14,14 @@ pub struct CastNode {
 impl From<CastNode> for OperationNode {
     fn from(node: CastNode) -> Self {
         Self::CastNode(node)
+    }
+}
+
+/// Builds `cast(expression as data_type)`.
+pub fn cast(expression: impl Into<OperationNode>, data_type: ColumnDataType) -> CastNode {
+    CastNode {
+        expression: Box::new(expression.into()),
+        data_type: Box::new(DataTypeNode { data_type }.into()),
     }
 }
 
