@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `GroupByItemNode`.
 
 use crate::node::{
-    OperationNode, ReferenceNode,
+    OperationNode,
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
@@ -29,29 +29,4 @@ pub(crate) fn walk_group_by_item<V: OperationNodeVisitor + ?Sized>(
         return VisitControl::Break;
     }
     VisitControl::Continue
-}
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl From<OperationNode> for GroupByItemNode {
-    fn from(value: OperationNode) -> Self {
-        Self {
-            group_by: Box::new(value),
-        }
-    }
-}
-
-impl From<ReferenceNode> for GroupByItemNode {
-    fn from(value: ReferenceNode) -> Self {
-        let expression: OperationNode = value.into();
-        Self {
-            group_by: Box::new(expression),
-        }
-    }
-}
-
-impl From<&str> for GroupByItemNode {
-    fn from(value: &str) -> Self {
-        Self::from(ReferenceNode::from(value))
-    }
 }

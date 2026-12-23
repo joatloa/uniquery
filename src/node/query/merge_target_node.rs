@@ -14,6 +14,12 @@ pub enum MergeTargetNode {
     Alias(AliasNode),
 }
 
+impl From<TableNode> for MergeTargetNode {
+    fn from(table: TableNode) -> Self {
+        Self::Table(table)
+    }
+}
+
 pub(crate) fn walk_merge_target<V: OperationNodeVisitor + ?Sized>(
     visitor: &mut V,
     node: &MergeTargetNode,
@@ -21,23 +27,5 @@ pub(crate) fn walk_merge_target<V: OperationNodeVisitor + ?Sized>(
     match node {
         MergeTargetNode::Table(child) => walk_table(visitor, child),
         MergeTargetNode::Alias(child) => walk_alias(visitor, child),
-    }
-}
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl From<&str> for MergeTargetNode {
-    fn from(table: &str) -> Self {
-        Self::Table(TableNode::from(table))
-    }
-}
-impl From<String> for MergeTargetNode {
-    fn from(table: String) -> Self {
-        Self::Table(TableNode::from(table))
-    }
-}
-impl From<TableNode> for MergeTargetNode {
-    fn from(table: TableNode) -> Self {
-        Self::Table(table)
     }
 }

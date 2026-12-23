@@ -5,9 +5,9 @@ use sqlx::{
     sqlite::{SqliteArguments, SqliteConnection},
 };
 use uniquery::{
-    builder::{InsertQueryBuilder, SelectQueryBuilder},
+    builder::{Insert, Select, expr::col},
     compiler::{SqlCompiler, SqliteDialect},
-    node::{OperationNode, Operator, SqlValue, val},
+    node::{OperationNode, SqlValue},
 };
 
 fn sqlx_args(parameters: &[SqlValue]) -> Result<SqliteArguments<'static>, BoxDynError> {
@@ -18,11 +18,12 @@ fn sqlx_args(parameters: &[SqlValue]) -> Result<SqliteArguments<'static>, BoxDyn
             SqlValue::Bool(value) => args.add(*value)?,
             SqlValue::Int(value) => args.add(*value)?,
             SqlValue::Float(value) => args.add(*value)?,
-            SqlValue::BigInt(value) => args.add(i64::try_from(*value)?)?,
-            SqlValue::String(value) => args.add(value.clone())?,
+            SqlValue::Text(value) => args.add(value.clone())?,
             SqlValue::Bytes(value) => args.add(value.clone())?,
-            SqlValue::Array(_) => {
-                return Err("SQLite cannot bind SqlValue::Array as a scalar parameter".into());
+            _ => {
+                return Err(
+                    "SQLite cannot bind this SqlValue variant as a scalar parameter".into(),
+                );
             }
         }
     }
@@ -45,9 +46,11 @@ async fn main() -> Result<(), BoxDynError> {
     .await?;
 
     // ---------- Insert Query
-    let insert: OperationNode = InsertQueryBuilder::into("people")
-        .columns(["name", "age"])
-        .values_rows([vec![val("Ada"), val(36)], vec![val("Linus"), val(55)]])
+    let insert: OperationNode = Insert::into("people")
+        .columns(("name", "age"))
+        .values(("Ada", 36))
+        .values(("Linus", 55))
+        .build()
         .into();
 
     // Compiled by uniquery's shared SQLite dialect.
@@ -65,9 +68,10 @@ async fn main() -> Result<(), BoxDynError> {
     println!("inserted {} rows", inserted.rows_affected());
 
     // ---------- Select Query
-    let select: OperationNode = SelectQueryBuilder::from("people")
-        .select_many(["id", "name", "age"])
-        .where_compare("age", Operator::Gt, 40)
+    let select: OperationNode = Select::from("people")
+        .select(("id", "name", "age"))
+        .where_(col("age").gt(40))
+        .build()
         .into();
 
     // Compile the AST once. The resulting template can be reused with

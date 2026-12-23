@@ -1,4 +1,4 @@
-use crate::node::*;
+use crate::{builder::expr::Expr, node::*};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONPathBuilder {
@@ -81,7 +81,7 @@ impl JSONPathBuilder {
 
                     JsonTraversalNode::OperatorChain(mut chain) => {
                         let value = match leg.value {
-                            JsonPathLegValue::String(value) => SqlValue::String(value),
+                            JsonPathLegValue::String(value) => SqlValue::Text(value),
                             JsonPathLegValue::Number(value) => SqlValue::Float(value),
                         };
                         chain.values.push(ValueNode {
@@ -102,6 +102,29 @@ impl JSONPathBuilder {
         };
 
         TraversedJSONPathBuilder { node }
+    }
+
+    /// Assigns an alias to the JSON reference or path and returns an expression.
+    pub fn as_(self, alias: impl Into<String>) -> Expr {
+        let node: OperationNode = match self.node {
+            JSONPathSource::ReferenceNode(node) => node.into(),
+            JSONPathSource::Path(node) => node.into(),
+        };
+        Expr(
+            AliasNode {
+                node: Box::new(node),
+                alias: Box::new(IdentifierNode { name: alias.into() }.into()),
+            }
+            .into(),
+        )
+    }
+
+    /// Consumes the builder and returns its operation node.
+    pub fn build(self) -> OperationNode {
+        match self.node {
+            JSONPathSource::ReferenceNode(node) => node.into(),
+            JSONPathSource::Path(node) => node.into(),
+        }
     }
 }
 
@@ -143,108 +166,32 @@ impl TraversedJSONPathBuilder {
     /// ```rust,ignore
     /// let expression = builder.as_("total");
     /// ```
-    pub fn as_(self, alias: impl Into<String>) -> AliasedJSONPathBuilder {
-        AliasedJSONPathBuilder {
-            node: self.node,
-            alias: alias.into(),
-        }
-    }
-    /// Casts the expression to the requested SQL type.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.cast_to(/* arguments */);
-    /// ```
-    pub fn cast_to(self) -> Self {
-        self
-    }
-    /// Marks the expression as not nullable.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let configured = builder.not_null(/* arguments */);
-    /// ```
-    pub fn not_null(self) -> Self {
-        self
+    pub fn as_(self, alias: impl Into<String>) -> Expr {
+        let node: OperationNode = match self.node {
+            JSONPathSource::ReferenceNode(node) => node.into(),
+            JSONPathSource::Path(node) => node.into(),
+        };
+        Expr(
+            AliasNode {
+                node: Box::new(node),
+                alias: Box::new(IdentifierNode { name: alias.into() }.into()),
+            }
+            .into(),
+        )
     }
 
     // ---------- Operation Node Access
 
-    /// Borrows the operation node currently being built.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let node = builder.inner();
-    /// ```
-    pub fn inner(&self) -> OperationNode {
-        match &self.node {
-            JSONPathSource::ReferenceNode(node) => node.clone().into(),
-            JSONPathSource::Path(node) => node.clone().into(),
-        }
-    }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_inner();
+    /// let node = builder.build();
     /// ```
-    pub fn into_inner(self) -> OperationNode {
+    pub fn build(self) -> OperationNode {
         match self.node {
             JSONPathSource::ReferenceNode(node) => node.into(),
             JSONPathSource::Path(node) => node.into(),
-        }
-    }
-}
-
-// -------------------- Section --------------------
-
-#[derive(Debug, Clone, PartialEq)]
-
-pub struct AliasedJSONPathBuilder {
-    node: JSONPathSource,
-    alias: String,
-}
-
-impl AliasedJSONPathBuilder {
-    // ---------- Operation Node Access
-
-    /// Borrows the operation node currently being built.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let node = builder.inner();
-    /// ```
-    pub fn inner(&self) -> AliasNode {
-        let node = match &self.node {
-            JSONPathSource::ReferenceNode(node) => node.clone().into(),
-            JSONPathSource::Path(node) => node.clone().into(),
-        };
-
-        AliasNode {
-            node: Box::new(node),
-            alias: Box::new(
-                IdentifierNode {
-                    name: self.alias.clone(),
-                }
-                .into(),
-            ),
-        }
-    }
-    /// Consumes the builder and returns its operation node.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let node = builder.into_inner();
-    /// ```
-    pub fn into_inner(self) -> AliasNode {
-        let node = match self.node {
-            JSONPathSource::ReferenceNode(node) => node.into(),
-            JSONPathSource::Path(node) => node.into(),
-        };
-
-        AliasNode {
-            node: Box::new(node),
-            alias: Box::new(IdentifierNode { name: self.alias }.into()),
         }
     }
 }
@@ -274,16 +221,32 @@ impl From<i32> for JSONPathIndex {
 
 impl From<TraversedJSONPathBuilder> for OperationNode {
     fn from(builder: TraversedJSONPathBuilder) -> Self {
-        builder.into_inner()
+        builder.build()
     }
 }
-impl From<AliasedJSONPathBuilder> for OperationNode {
-    fn from(builder: AliasedJSONPathBuilder) -> Self {
-        builder.into_inner().into()
+
+impl From<JSONPathBuilder> for OperationNode {
+    fn from(builder: JSONPathBuilder) -> Self {
+        builder.build()
     }
 }
-impl From<AliasedJSONPathBuilder> for SelectionNode {
-    fn from(builder: AliasedJSONPathBuilder) -> Self {
-        Self::from(builder.into_inner())
+impl crate::builder::convert::IntoColumn for JSONPathBuilder {
+    fn into_column(self) -> Expr {
+        Expr(self.into())
+    }
+}
+impl crate::builder::convert::IntoValue for JSONPathBuilder {
+    fn into_value(self) -> Expr {
+        Expr(self.into())
+    }
+}
+impl crate::builder::convert::IntoColumn for TraversedJSONPathBuilder {
+    fn into_column(self) -> Expr {
+        Expr(self.into())
+    }
+}
+impl crate::builder::convert::IntoValue for TraversedJSONPathBuilder {
+    fn into_value(self) -> Expr {
+        Expr(self.into())
     }
 }

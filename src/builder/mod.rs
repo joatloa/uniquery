@@ -1,29 +1,25 @@
-//! Query and expression builders for constructing Uniquery operation nodes.
+//! Fluent SQL query and expression builders.
 //!
-//! This module provides a fluent API for building SQL queries and expressions
-//! without manually constructing operation nodes. Builders expose methods for
-//! configuring query clauses, expressions, and nested operations, and can be
-//! converted into [`OperationNode`] values for compilation.
+//! The statement builders ([`Select`], [`Insert`], [`Update`], [`Delete`],
+//! and [`Merge`]) produce operation nodes through `build()`. Expressions use
+//! the shared [`Expr`] type, with [`col`] for column references and [`val`]
+//! for bound values.
 //!
-//! Builders are organized into three groups:
-//! - [`common`]: Shared builders and utilities used across queries and expressions.
-//! - [`expression`]: Builders for SQL expressions, such as functions, operators,
-//!   and CASE expressions.
-//! - [`query`]: Builders for SELECT, INSERT, UPDATE, DELETE, and other SQL statements.
-//!
-//! # Example
-//! ```rust,ignore
-//! let query: OperationNode = SelectQueryBuilder::new()
-//!     .select_many(["id", "name"])
-//!     .from("users")
+//! ```
+//! use uniquery::{Select, col};
+//! let query = Select::from("users")
+//!     .select(("id", "email"))
 //!     .where_(col("active").eq(true))
-//!     .into();
+//!     .build();
+//! # let _ = query;
 //! ```
 
-mod common;
+pub mod convert;
+pub mod expr;
 mod expression;
-mod query;
+mod statement;
 
-pub use common::*;
+pub use convert::{IntoColumn, IntoColumns, IntoTable, IntoTables, IntoValue, IntoValues, null};
+pub use expr::{Expr, all, cast, col, table, val};
 pub use expression::*;
-pub use query::*;
+pub use statement::*;

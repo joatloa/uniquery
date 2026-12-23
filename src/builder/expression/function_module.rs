@@ -1,142 +1,121 @@
-use super::aggregate_function_builder::AggregateFunctionBuilder;
-use crate::node::*;
+use super::AggregateFunctionBuilder;
+use crate::{
+    builder::{convert::IntoColumns, expr::Expr},
+    node::*,
+};
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FunctionModule;
-
-impl FunctionModule {
-    // ---------- Function Constructors
-
-    /// Creates a function-call expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::function(/* arguments */);
-    /// ```
-    pub fn function<I, A>(name: impl Into<String>, args: I) -> OperationNode
-    where
-        I: IntoIterator<Item = A>,
-        A: Into<OperationNode>,
-    {
+/// Creates a SQL function call. Bare strings are column references; use `val()` for literals.
+///
+/// ```
+/// use uniquery::{Select, function, col};
+/// let query = Select::from("users")
+///     .select(function("lower", col("name")).as_("normalized"))
+///     .build();
+/// # let _ = query;
+/// ```
+pub fn function(name: impl Into<String>, args: impl IntoColumns) -> Expr {
+    Expr(
         FunctionNode {
             func: name.into(),
-            arguments: args.into_iter().map(Into::into).collect(),
+            arguments: args.into_columns().into_iter().map(Into::into).collect(),
         }
-        .into()
-    }
-    /// Creates an aggregate-function expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::agg(/* arguments */);
-    /// ```
-    pub fn agg<I, A>(name: impl Into<String>, args: I) -> AggregateFunctionBuilder
-    where
-        I: IntoIterator<Item = A>,
-        A: Into<OperationNode>,
-    {
-        AggregateFunctionBuilder::new(AggregateFunctionNode {
-            func: name.into(),
-            aggregated: args.into_iter().map(Into::into).collect(),
-            distinct: None,
-            order_by: None,
-            within_group: None,
-            filter: None,
-            over: None,
-        })
-    }
-    /// Creates an AVG aggregate expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::avg(/* arguments */);
-    /// ```
-    pub fn avg(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("avg", vec![expr.into()])
-    }
-    /// Creates a COALESCE expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::coalesce(/* arguments */);
-    /// ```
-    pub fn coalesce<I, A>(args: I) -> OperationNode
-    where
-        I: IntoIterator<Item = A>,
-        A: Into<OperationNode>,
-    {
-        Self::function("coalesce", args)
-    }
-    /// Creates a COUNT expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::count(/* arguments */);
-    /// ```
-    pub fn count(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("count", vec![expr.into()])
-    }
-    /// Creates a COUNT(*) expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let count = FunctionModule::count_all();
-    /// ```
-    pub fn count_all(all_expression: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("count", vec![all_expression.into()])
-    }
-    /// Creates a MAX aggregate expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::max(/* arguments */);
-    /// ```
-    pub fn max(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("max", vec![expr.into()])
-    }
-    /// Creates a MIN aggregate expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::min(/* arguments */);
-    /// ```
-    pub fn min(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("min", vec![expr.into()])
-    }
-    /// Creates a SUM aggregate expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::sum(/* arguments */);
-    /// ```
-    pub fn sum(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("sum", vec![expr.into()])
-    }
-    /// Creates an ANY expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::any(/* arguments */);
-    /// ```
-    pub fn any(expr: impl Into<OperationNode>) -> OperationNode {
-        Self::function("any", vec![expr.into()])
-    }
-    /// Creates a JSON aggregation expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::json_agg(/* arguments */);
-    /// ```
-    pub fn json_agg(expr: impl Into<OperationNode>) -> AggregateFunctionBuilder {
-        Self::agg("json_agg", vec![expr.into()])
-    }
-    /// Creates a TO_JSON expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = FunctionModule::to_json(/* arguments */);
-    /// ```
-    pub fn to_json(expr: impl Into<OperationNode>) -> OperationNode {
-        Self::function("to_json", vec![expr.into()])
-    }
+        .into(),
+    )
+}
+
+/// Creates a custom aggregate function. Bare strings are column references.
+///
+/// ```
+/// use uniquery::{Select, agg, val};
+/// let query = Select::from("orders").select(agg("string_agg", ("name", val(","))).as_("names")).build();
+/// # let _ = query;
+/// ```
+pub fn agg(name: impl Into<String>, args: impl IntoColumns) -> AggregateFunctionBuilder {
+    AggregateFunctionBuilder::new(AggregateFunctionNode {
+        func: name.into(),
+        aggregated: args.into_columns().into_iter().map(Into::into).collect(),
+        distinct: None,
+        order_by: None,
+        within_group: None,
+        filter: None,
+        over: None,
+    })
+}
+
+/// Creates an `AVG` aggregate expression.
+///
+/// ```
+/// use uniquery::{Select, avg};
+/// let query = Select::from("orders").select(avg("total").as_("average")).build();
+/// # let _ = query;
+/// ```
+pub fn avg(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("avg", expr)
+}
+
+/// Creates a `COALESCE` function expression.
+///
+/// ```
+/// use uniquery::{coalesce, col, val};
+/// let fallback = coalesce((col("nickname"), val("anonymous")));
+/// # let _ = fallback;
+/// ```
+pub fn coalesce(args: impl IntoColumns) -> Expr {
+    function("coalesce", args)
+}
+
+/// Creates a `COUNT` aggregate expression.
+///
+/// ```
+/// use uniquery::{Select, count};
+/// let query = Select::from("users").select(count("id").as_("user_count")).build();
+/// # let _ = query;
+/// ```
+pub fn count(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("count", expr)
+}
+
+/// Creates `COUNT(*)`.
+///
+/// ```
+/// use uniquery::{Select, count_all};
+/// let query = Select::from("users").select(count_all().as_("total")).build();
+/// # let _ = query;
+/// ```
+pub fn count_all() -> AggregateFunctionBuilder {
+    agg(
+        "count",
+        Expr(
+            ReferenceNode {
+                column: ReferenceColumnNode::SelectAll(SelectAllNode),
+                table: None,
+            }
+            .into(),
+        ),
+    )
+}
+
+/// Creates a `MAX` aggregate expression.
+pub fn max(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("max", expr)
+}
+/// Creates a `MIN` aggregate expression.
+pub fn min(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("min", expr)
+}
+/// Creates a `SUM` aggregate expression.
+pub fn sum(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("sum", expr)
+}
+/// Creates an `ANY` function expression.
+pub fn any(expr: impl crate::builder::convert::IntoColumn) -> Expr {
+    function("any", expr)
+}
+/// Creates a `JSON_AGG` aggregate expression.
+pub fn json_agg(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+    agg("json_agg", expr)
+}
+/// Creates a `TO_JSON` function expression.
+pub fn to_json(expr: impl crate::builder::convert::IntoColumn) -> Expr {
+    function("to_json", expr)
 }

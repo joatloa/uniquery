@@ -1,6 +1,6 @@
 [package]
 name = "uniquery"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 authors = ["joatloa"]
@@ -16,8 +16,19 @@ categories = ["database", "development-tools"]
 resolver = "3"
 members = ["examples/sqlx-sqlite"]
 
+[features]
+default = []
+chrono = ["dep:chrono"]
+uuid = ["dep:uuid"]
+decimal = ["dep:rust_decimal"]
+json = ["dep:serde_json"]
+
 [dependencies]
 redundancy = "0.1.2"
+chrono = { version = "0.4", optional = true, default-features = false, features = ["std"] }
+uuid = { version = "1", optional = true }
+rust_decimal = { version = "1", optional = true }
+serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
 criterion = "0.5.1"

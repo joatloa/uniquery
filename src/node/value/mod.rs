@@ -11,12 +11,9 @@ mod value_node;
 
 // Node-specific traversal implementations.
 pub use self::{
-    default_insert_value_node::DefaultInsertValueNode,
-    default_value_node::DefaultValueNode,
-    primitive_value_list_node::PrimitiveValueListNode,
-    sql_value::SqlValue,
-    value_list_node::ValueListNode,
-    value_node::{ValueNode, val},
+    default_insert_value_node::DefaultInsertValueNode, default_value_node::DefaultValueNode,
+    primitive_value_list_node::PrimitiveValueListNode, sql_value::SqlValue,
+    value_list_node::ValueListNode, value_node::ValueNode,
 };
 pub(crate) use self::{
     default_insert_value_node::walk_default_insert_value, default_value_node::walk_default_value,

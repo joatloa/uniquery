@@ -1,4 +1,7 @@
-use crate::node::*;
+use crate::{
+    builder::{convert::IntoColumns, expr::Expr},
+    node::*,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OverBuilder {
@@ -20,115 +23,48 @@ impl OverBuilder {
 
     // ---------- Ordering and Grouping
 
-    /// Appends one ORDER BY item.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let query = builder.order_by(OrderByItemBuilder::new(col("created_at")).desc());
-    /// ```
-    pub fn order_by(mut self, item: impl Into<OrderByItemNode>) -> Self {
+    /// Appends ORDER BY expressions to the window. Repeated calls append.
+    pub fn order_by(mut self, items: impl IntoColumns) -> Self {
         self.over_node
             .order_by
             .get_or_insert_with(|| OrderByNode { items: Vec::new() })
             .items
-            .push(item.into());
-
+            .extend(
+                items
+                    .into_columns()
+                    .into_iter()
+                    .map(Expr::into_order_by_item),
+            );
         self
     }
-    /// Appends multiple ORDER BY items.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let query = builder.order_by_many([OrderByItemBuilder::new(col("created_at")).desc()]);
-    /// ```
-    pub fn order_by_many<I, O>(mut self, items: I) -> Self
-    where
-        I: IntoIterator<Item = O>,
-        O: Into<OrderByItemNode>,
-    {
-        self.over_node
-            .order_by
-            .get_or_insert_with(|| OrderByNode { items: Vec::new() })
-            .items
-            .extend(items.into_iter().map(Into::into));
-
-        self
-    }
-    /// Removes all ORDER BY items currently configured.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let window = builder.clear_order_by();
-    /// ```
-    pub fn clear_order_by(mut self) -> Self {
-        self.over_node.order_by = None;
-        self
-    }
-    /// Appends one PARTITION BY item.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let window = builder.partition_by(col("department"));
-    /// ```
-    pub fn partition_by(mut self, item: impl Into<PartitionByItemNode>) -> Self {
+    /// Appends PARTITION BY expressions to the window. Repeated calls append.
+    pub fn partition_by(mut self, items: impl IntoColumns) -> Self {
         self.over_node
             .partition_by
             .get_or_insert_with(|| PartitionByNode { items: Vec::new() })
             .items
-            .push(item.into());
-
+            .extend(
+                items
+                    .into_columns()
+                    .into_iter()
+                    .map(|expression| PartitionByItemNode {
+                        partition_by: SimpleReferenceExpressionNode::Expression(Box::new(
+                            expression.into(),
+                        )),
+                    }),
+            );
         self
-    }
-    /// Appends multiple PARTITION BY items.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let window = builder.partition_by_many([col("department"), col("team")]);
-    /// ```
-    pub fn partition_by_many<I, P>(mut self, items: I) -> Self
-    where
-        I: IntoIterator<Item = P>,
-        P: Into<PartitionByItemNode>,
-    {
-        self.over_node
-            .partition_by
-            .get_or_insert_with(|| PartitionByNode { items: Vec::new() })
-            .items
-            .extend(items.into_iter().map(Into::into));
-
-        self
-    }
-
-    // ---------- Expression Modifiers
-
-    /// Passes the current builder to a closure and returns the closure result.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let result = builder.call(|builder| builder.into_inner());
-    /// ```
-    pub fn call<T>(self, func: impl FnOnce(Self) -> T) -> T {
-        func(self)
     }
 
     // ---------- Operation Node Access
 
-    /// Borrows the operation node currently being built.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let node = builder.inner();
-    /// ```
-    pub fn inner(&self) -> &OverNode {
-        &self.over_node
-    }
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let node = builder.into_inner();
+    /// let node = builder.build();
     /// ```
-    pub fn into_inner(self) -> OverNode {
+    pub fn build(self) -> OverNode {
         self.over_node
     }
 }
@@ -141,5 +77,11 @@ impl Default for OverBuilder {
                 partition_by: None,
             },
         }
+    }
+}
+
+impl From<OverBuilder> for OverNode {
+    fn from(builder: OverBuilder) -> Self {
+        builder.build()
     }
 }

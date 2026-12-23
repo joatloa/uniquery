@@ -336,6 +336,9 @@ pub trait OperationNodeTransformer {
             SimpleReferenceExpressionNode::Reference(child) => {
                 SimpleReferenceExpressionNode::Reference(self.transform_reference(child))
             }
+            SimpleReferenceExpressionNode::Expression(child) => {
+                SimpleReferenceExpressionNode::Expression(self.transform_boxed_node(child))
+            }
         }
     }
 
@@ -368,6 +371,9 @@ pub trait OperationNodeTransformer {
             }
             SelectionExpressionNode::SelectAll(child) => {
                 SelectionExpressionNode::SelectAll(self.transform_select_all(child))
+            }
+            SelectionExpressionNode::Expression(child) => {
+                SelectionExpressionNode::Expression(self.transform_boxed_node(child))
             }
         }
     }
@@ -1102,6 +1108,7 @@ pub trait OperationNodeTransformer {
             top: node.top.map(|child| self.transform_top(child)),
             returning: node.returning.map(|child| self.transform_returning(child)),
             output: node.output.map(|child| self.transform_output(child)),
+            explain: node.explain.map(|child| self.transform_explain(child)),
             end_modifiers: self.transform_opt_node_vec(node.end_modifiers),
         }
     }

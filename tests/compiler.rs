@@ -3,7 +3,10 @@
 mod common;
 use common::test_value;
 use uniquery::{
-    builder::*,
+    builder::{
+        Insert, Select, Update,
+        expr::{cast, col, val},
+    },
     compiler::{MysqlDialect, PostgresDialect, SqlCompiler, SqliteDialect},
     node::*,
 };
@@ -11,9 +14,10 @@ use uniquery::{
 // -------------------- Query Helpers --------------------
 
 fn select_with_parameter() -> OperationNode {
-    SelectQueryBuilder::from("users")
+    Select::from("users")
         .select("id")
-        .where_compare("age", Operator::Gt, 18)
+        .where_(col("age").gt(18))
+        .build()
         .into()
 }
 
@@ -25,7 +29,7 @@ fn sqlite_compiles_query_and_uses_question_mark_parameters() {
 
     assert_eq!(
         compiled.sql,
-        "select \"id\" from \"users\" where \"age\" > ?"
+        "SELECT \"id\" FROM \"users\" WHERE \"age\" > ?"
     );
     assert_eq!(compiled.parameters, vec![SqlValue::Int(18)]);
 }
@@ -37,7 +41,7 @@ fn sqlite_compiles_default_insert_value_as_null() {
     ))
     .unwrap();
 
-    assert_eq!(compiled.sql, "null");
+    assert_eq!(compiled.sql, "NULL");
 }
 
 // -------------------- MySQL --------------------
@@ -46,14 +50,14 @@ fn sqlite_compiles_default_insert_value_as_null() {
 fn mysql_uses_backticks_and_question_mark_parameters() {
     let compiled = MysqlDialect::compile_query(&select_with_parameter()).unwrap();
 
-    assert_eq!(compiled.sql, "select `id` from `users` where `age` > ?");
+    assert_eq!(compiled.sql, "SELECT `id` FROM `users` WHERE `age` > ?");
     assert_eq!(compiled.parameters, vec![SqlValue::Int(18)]);
 }
 
 #[test]
 fn mysql_escapes_backslashes_and_quotes_in_immediate_strings() {
     let root = OperationNode::ValueNode(ValueNode {
-        value: SqlValue::String("a\\b'c".into()),
+        value: SqlValue::Text("a\\b'c".into()),
         immediate: Some(true),
     });
 
@@ -70,7 +74,7 @@ fn postgres_uses_numbered_parameters() {
 
     assert_eq!(
         compiled.sql,
-        "select \"id\" from \"users\" where \"age\" > $1"
+        "SELECT \"id\" FROM \"users\" WHERE \"age\" > $1"
     );
     assert_eq!(compiled.parameters, vec![SqlValue::Int(18)]);
 }
@@ -101,7 +105,7 @@ fn compiled_query_template_reuses_sql_with_different_parameters() {
 
     assert_eq!(
         template.sql(),
-        "select \"id\" from \"users\" where \"age\" > $1"
+        "SELECT \"id\" FROM \"users\" WHERE \"age\" > $1"
     );
     assert_eq!(template.parameter_count(), 1);
 
@@ -133,22 +137,22 @@ fn compiled_query_template_is_send_and_sync() {
 #[test]
 fn casts_compile_in_insert_and_update_values() {
     let timestamp = || cast(val("2026-01-02 03:04:05"), ColumnDataType::Timestamp);
-    let row: [OperationNode; 2] = [val("a").into(), timestamp().into()];
-    let insert = InsertQueryBuilder::into("t")
-        .columns(["n", "at"])
-        .values_row_expressions(row);
+    let insert = Insert::into("t")
+        .columns(("n", "at"))
+        .values(("a", timestamp()))
+        .build();
     let compiled = PostgresDialect::compile_query(&insert.into()).unwrap();
     assert!(
-        compiled.sql.contains("($1, cast($2 as timestamp))"),
+        compiled.sql.contains("($1, CAST($2 AS timestamp))"),
         "{}",
         compiled.sql
     );
     assert_eq!(compiled.parameters.len(), 2);
 
-    let update = UpdateQueryBuilder::table("t").set_expression("at", timestamp());
+    let update = Update::table("t").set("at", timestamp()).build();
     let compiled = PostgresDialect::compile_query(&update.into()).unwrap();
     assert!(
-        compiled.sql.contains("cast($1 as timestamp)"),
+        compiled.sql.contains("CAST($1 AS timestamp)"),
         "{}",
         compiled.sql
     );

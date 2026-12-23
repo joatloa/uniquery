@@ -1,11 +1,11 @@
 //! Mirrors Kysely's `SelectionExpressionNode` union type.
 
 use crate::node::{
-    AliasNode, ColumnNode, ReferenceNode, SelectAllNode,
+    AliasNode, ColumnNode, OperationNode, ReferenceNode, SelectAllNode,
     common::walk_alias,
     query::walk_select_all,
     reference::{walk_column, walk_reference},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +15,7 @@ pub enum SelectionExpressionNode {
     Reference(ReferenceNode),
     Alias(AliasNode),
     SelectAll(SelectAllNode),
+    Expression(Box<OperationNode>),
 }
 
 pub(crate) fn walk_selection_expression<V: OperationNodeVisitor + ?Sized>(
@@ -26,5 +27,6 @@ pub(crate) fn walk_selection_expression<V: OperationNodeVisitor + ?Sized>(
         SelectionExpressionNode::Reference(child) => walk_reference(visitor, child),
         SelectionExpressionNode::Alias(child) => walk_alias(visitor, child),
         SelectionExpressionNode::SelectAll(child) => walk_select_all(visitor, child),
+        SelectionExpressionNode::Expression(child) => walk_node_at(visitor, child),
     }
 }

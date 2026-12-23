@@ -3,18 +3,19 @@ use std::hint::black_box;
 use criterion::{Criterion, criterion_group, criterion_main};
 use sea_query::{Expr, MysqlQueryBuilder, Query, QueryStatementBuilder, QueryStatementWriter};
 use uniquery::{
-    builder::{DeleteQueryBuilder, InsertQueryBuilder, SelectQueryBuilder, UpdateQueryBuilder},
+    builder::{Delete, Insert, Select, Update, expr::col},
     compiler::{MysqlDialect, SqlCompiler},
-    node::{OperationNode, Operator},
+    node::OperationNode,
 };
 
 // -------------------- Query Builders --------------------
 
 // ----- Select
 fn uniquery_select() -> OperationNode {
-    SelectQueryBuilder::from("users")
-        .select_many(["id", "name", "age"])
-        .where_compare("age", Operator::Gt, 18_i64)
+    Select::from("users")
+        .select(("id", "name", "age"))
+        .where_(col("age").gt(18_i64))
+        .build()
         .into()
 }
 fn sea_query_select() -> sea_query::SelectStatement {
@@ -27,9 +28,10 @@ fn sea_query_select() -> sea_query::SelectStatement {
 
 // ----- Insert
 fn uniquery_insert() -> OperationNode {
-    InsertQueryBuilder::into("users")
-        .columns(["id", "age", "score"])
-        .values_row([1_i64, 32_i64, 7_i64])
+    Insert::into("users")
+        .columns(("id", "age", "score"))
+        .values((1_i64, 32_i64, 7_i64))
+        .build()
         .into()
 }
 fn sea_query_insert() -> sea_query::InsertStatement {
@@ -42,9 +44,11 @@ fn sea_query_insert() -> sea_query::InsertStatement {
 
 // ----- Update
 fn uniquery_update() -> OperationNode {
-    UpdateQueryBuilder::table("users")
-        .set_columns([("age", 33_i64), ("score", 9_i64)])
-        .where_compare("id", Operator::Eq, 1_i64)
+    Update::table("users")
+        .set("age", 33_i64)
+        .set("score", 9_i64)
+        .where_(col("id").eq(1_i64))
+        .build()
         .into()
 }
 fn sea_query_update() -> sea_query::UpdateStatement {
@@ -57,8 +61,9 @@ fn sea_query_update() -> sea_query::UpdateStatement {
 
 // ----- Delete
 fn uniquery_delete() -> OperationNode {
-    DeleteQueryBuilder::from("users")
-        .where_compare("id", Operator::Eq, 1_i64)
+    Delete::from("users")
+        .where_(col("id").eq(1_i64))
+        .build()
         .into()
 }
 fn sea_query_delete() -> sea_query::DeleteStatement {

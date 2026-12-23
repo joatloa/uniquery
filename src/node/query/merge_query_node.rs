@@ -1,10 +1,13 @@
 //! Mirrors Kysely's `MergeQueryNode`.
 
 use crate::node::{
-    JoinNode, MergeTargetNode, OperationNode, OutputNode, ReturningNode, TopNode, WhenNode,
-    WithNode,
+    ExplainNode, JoinNode, MergeTargetNode, OperationNode, OutputNode, ReturningNode, TopNode,
+    WhenNode, WithNode,
     expression::walk_when,
-    query::{walk_join, walk_merge_target, walk_output, walk_returning, walk_top, walk_with},
+    query::{
+        walk_explain, walk_join, walk_merge_target, walk_output, walk_returning, walk_top,
+        walk_with,
+    },
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
@@ -17,6 +20,7 @@ pub struct MergeQueryNode {
     pub top: Option<TopNode>,
     pub returning: Option<ReturningNode>,
     pub output: Option<OutputNode>,
+    pub explain: Option<ExplainNode>,
     pub end_modifiers: Option<Vec<OperationNode>>,
 }
 
@@ -67,6 +71,11 @@ pub(crate) fn walk_merge_query<V: OperationNodeVisitor + ?Sized>(
     }
     if let Some(child) = &node.output
         && let VisitControl::Break = walk_output(visitor, child)
+    {
+        return VisitControl::Break;
+    }
+    if let Some(child) = &node.explain
+        && let VisitControl::Break = walk_explain(visitor, child)
     {
         return VisitControl::Break;
     }

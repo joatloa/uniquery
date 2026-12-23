@@ -64,9 +64,10 @@ fn identifier_names(node: &OperationNode) -> Vec<String> {
 
 #[test]
 fn transformer_modifies_nested_children_and_preserves_source_and_untouched_fields() {
-    let query: OperationNode = SelectQueryBuilder::from_many(["users", "accounts"])
-        .select_many(["first", "second"])
+    let query: OperationNode = Select::from(("users", "accounts"))
+        .select(["first", "second"])
         .where_(col("left").eq(41))
+        .build()
         .into();
 
     let original = query.clone();
@@ -154,9 +155,10 @@ fn transformer_modifies_nested_children_and_preserves_source_and_untouched_field
 
 #[test]
 fn transformer_override_can_reuse_default_recursion_and_customize_result() {
-    let query: OperationNode = SelectQueryBuilder::default()
-        .select(test_col("kept"))
+    let query: OperationNode = Select::new()
+        .select("kept")
         .where_(col("active").eq(true))
+        .build()
         .into();
 
     let original = query.clone();
@@ -170,7 +172,7 @@ fn transformer_override_can_reuse_default_recursion_and_customize_result() {
             assert_eq!(
                 select.selections,
                 Some(vec![SelectionNode {
-                    selection: SelectionExpressionNode::Column(test_col("kept_x")),
+                    selection: SelectionExpressionNode::Reference(test_reference("kept_x")),
                 }])
             );
         }
@@ -182,15 +184,13 @@ fn transformer_override_can_reuse_default_recursion_and_customize_result() {
 
 #[test]
 fn transformer_preserves_absent_optional_fields_and_empty_collections() {
-    let absent = SelectQueryBuilder::default().into_inner();
+    let absent = Select::new().build();
 
-    let present_empty = SelectQueryBuilder::default()
-        .select_many(std::iter::empty::<SelectionNode>())
-        .with(WithNode {
-            expressions: vec![],
-            recursive: None,
-        })
-        .into_inner();
+    let mut present_empty = Select::new().select(Vec::<String>::new()).build();
+    present_empty.with = Some(WithNode {
+        expressions: vec![],
+        recursive: None,
+    });
 
     let absent: OperationNode = absent.into();
     let present_empty: OperationNode = present_empty.into();
@@ -249,17 +249,10 @@ fn transformer_preserves_absent_optional_fields_and_empty_collections() {
 
 #[test]
 fn transformer_recurses_through_nested_set_operation_queries() {
-    let mut query: OperationNode = SelectQueryBuilder::default().select("deep").into();
-
-    for i in 0..3 {
-        query = SelectQueryBuilder::default()
-            .set_operation(SetOperationNode {
-                operator: SetOperator::Union,
-                expression: Box::new(query),
-                all: i % 2 == 0,
-            })
-            .into();
-    }
+    let query: OperationNode = Select::new()
+        .union(Select::new().select("deep"))
+        .build()
+        .into();
 
     let original = query.clone();
 

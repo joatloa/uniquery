@@ -31,31 +31,3 @@ pub(crate) fn walk_column<V: OperationNodeVisitor + ?Sized>(
     }
     VisitControl::Continue
 }
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl From<&str> for ColumnNode {
-    fn from(value: &str) -> Self {
-        Self {
-            column: identifier(value),
-        }
-    }
-}
-
-impl From<String> for ColumnNode {
-    fn from(value: String) -> Self {
-        Self {
-            column: identifier(value),
-        }
-    }
-}
-
-impl From<&String> for ColumnNode {
-    fn from(value: &String) -> Self {
-        Self::from(value.as_str())
-    }
-}
-
-fn identifier(name: impl Into<String>) -> IdentifierNode {
-    IdentifierNode { name: name.into() }
-}

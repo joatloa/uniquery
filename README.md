@@ -1,131 +1,118 @@
-﻿# Uniquery
+# Uniquery
 
-A query builder and compiler for Rust.
+A type-safe SQL query builder and compiler for Rust.
 
-Uniquery provides a fluent API for constructing SQL queries, an inspectable operation-node representation, and a compiler that generates SQL and parameter values for SQLite, MySQL, and PostgreSQL.
-
-It focuses on query construction and compilation. Database connections and execution are handled by your database driver.
-
-## Contents
-
-- [Why Uniquery?](#why-uniquery)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Query examples](#query-examples)
-- [Performance and benchmarks](#performance-and-benchmarks)
-- [Examples and documentation](#examples-and-documentation)
-- [License](#license)
-
-## Why Uniquery?
-
-Uniquery separates query construction from SQL generation.
-
-Queries are represented as structured operation nodes rather than SQL strings. This makes them inspectable and transformable before compilation, while allowing the same query representation to be compiled for different SQL dialects.
-
-Uniquery is neither an ORM nor a database client. It can be integrated with any driver that accepts the generated SQL and parameters.
+Uniquery constructs SQL queries as inspectable operation nodes and compiles them to parameterized SQL for SQLite, MySQL, and PostgreSQL. Database connections and execution are handled by your database driver.
 
 ## Features
 
-- Fluent builders for SELECT, INSERT, UPDATE, DELETE, and MERGE.
-- Shared operation-node representation for queries and expressions.
-- Parameterized SQL generation.
-- SQLite, MySQL, and PostgreSQL dialects.
+- Fluent `Select`, `Insert`, `Update`, `Delete`, and `Merge` builders.
+- A shared `Expr` type for values, references, comparisons, functions, and nested expressions.
+- Typed conversions for columns, values, and lists, including mixed-type tuples.
+- Parameterized SQL generation for SQLite, MySQL, and PostgreSQL.
 - Reusable compiled query templates.
-- Public visitor and transformer APIs.
+- Public operation-node visitor and transformer APIs.
+- Optional `chrono`, `uuid`, `decimal`, and `json` value support.
 - No database-driver dependency.
 
-## Architecture
+## Installation
 
-Uniquery follows a simple pipeline:
+```toml
+[dependencies]
+uniquery = "0.2"
+```
 
-1. **Builders** construct queries through a fluent API.
-2. **Operation nodes** represent query structure independently of SQL syntax.
-3. **Visitors and transformers** allow nodes to be inspected and modified.
-4. **Compilers** generate dialect-specific SQL and ordered parameter values.
+Optional value integrations are enabled explicitly:
 
-This keeps query construction independent of database-specific SQL formatting.
+```toml
+uniquery = { version = "0.2", features = ["chrono", "uuid", "decimal", "json"] }
+```
 
 ## Quick start
 
-Build a SELECT query and compile it for PostgreSQL:
-
 ```rust
 use uniquery::{
-    builder::SelectQueryBuilder,
+    Select, col,
     compiler::{PostgresDialect, SqlCompiler},
-    node::{OperationNode, Operator},
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let query: OperationNode = SelectQueryBuilder::from("users")
-        .select_many(["id", "email"])
-        .where_compare("active", Operator::Eq, true)
-        .into();
+    let query = Select::from("users")
+        .select(("id", "email"))
+        .where_(col("active").eq(true))
+        .order_by(col("id").desc())
+        .limit(20)
+        .build();
 
-    let mut compiler = PostgresDialect::default();
-    let compiled = compiler.compile_query(&query)?;
-
+    let compiled = PostgresDialect::compile_query(&query.into())?;
     println!("{}", compiled.sql);
     println!("{:?}", compiled.parameters);
-
     Ok(())
 }
 ```
 
-The compiler generates SQL with numbered placeholders and returns the parameter values separately.
+The generated SQL uses numbered placeholders, with bound values returned separately.
 
 ## Query examples
 
 ### SELECT
 
 ```rust
-let query = SelectQueryBuilder::from("users")
-    .select_many(["id", "name"])
-    .where_compare("active", Operator::Eq, true)
-    .order_by(OrderByItemBuilder::new("id").desc())
-    .limit(20);
+use uniquery::{Select, col};
+
+let query = Select::from("users")
+    .select(("id", "name"))
+    .where_(col("active").eq(true))
+    .order_by(col("id").desc())
+    .limit(20)
+    .build();
 ```
 
 ### INSERT
 
 ```rust
-let query = InsertQueryBuilder::into("users")
-    .columns(["email", "name"])
-    .values_rows([
-        [val("ada@example.com"), val("Ada")],
-        [val("linus@example.com"), val("Linus")],
-    ]);
+use uniquery::Insert;
+
+let query = Insert::into("users")
+    .columns(("email", "name"))
+    .values(("ada@example.com", "Ada"))
+    .values(("linus@example.com", "Linus"))
+    .build();
 ```
 
 ### UPDATE and DELETE
 
 ```rust
-let update = UpdateQueryBuilder::table("users")
-    .set(("active", false))
-    .where_compare("id", Operator::Eq, 42);
+use uniquery::{Delete, Update, col};
 
-let delete = DeleteQueryBuilder::from("sessions")
-    .where_compare("expired", Operator::Eq, true);
+let update = Update::table("users")
+    .set("active", false)
+    .where_(col("id").eq(42))
+    .build();
+
+let delete = Delete::from("sessions")
+    .where_(col("expired").eq(true))
+    .build();
 ```
 
-For the complete API, including joins, CTEs, MERGE statements, expressions, and schema operations, see the API documentation.
+### Values versus column references
+
+A bare string passed to a value position is bound as a parameter. Use `col()` when the string represents a column reference and `val()` to make a string value explicit.
+
+```rust
+use uniquery::{Select, col, val};
+
+let query = Select::from("users")
+    .select("id")
+    .where_(col("name").eq(val("Ada")))
+    .build();
+```
+
+For the complete API, see the Rust documentation, including the builder, expression, operation-node, visitor, transformer, and compiler modules.
 
 ## Performance and benchmarks
 
-Uniquery is benchmarked against SeaQuery using Criterion. The benchmarks compare query construction and SQL generation for SELECT, INSERT, UPDATE, and DELETE statements using the MySQL dialect.
-
-| Query | Build only | Build + compile | Compile only |
-|---|---:|---:|---:|
-| SELECT | 20.9% faster | 6.4% slower | 2.1% slower |
-| INSERT | 26.0% faster | 8.1% faster | 20.7% faster |
-| UPDATE | 11.0% faster | 6.5% slower | 6.0% faster |
-| DELETE | 17.2% faster | 7.0% slower | 4.2% faster |
-
-Percentages show Uniquery's relative performance compared with SeaQuery; positive values indicate Uniquery is faster.
-
-These benchmarks measure query construction and SQL generation only, not database execution. Results depend on the machine and benchmark environment.
+Criterion benchmarks compare query construction and SQL generation against SeaQuery for SELECT, INSERT, UPDATE, and DELETE using the MySQL dialect. They measure construction and compilation only, not database execution. Results depend on the machine and benchmark environment.
 
 Run the benchmarks with:
 
@@ -133,15 +120,13 @@ Run the benchmarks with:
 cargo bench --bench query_builders
 ```
 
-## Examples and documentation
+## Example
 
 The repository includes a SQLx + SQLite example:
 
 ```bash
 cargo run --manifest-path examples/sqlx-sqlite/Cargo.toml
 ```
-
-See the API documentation for the complete builder, node, visitor, transformer, and compiler APIs.
 
 ## License
 

@@ -3,18 +3,31 @@
 /// A value stored in a [`crate::node::ValueNode`] or
 /// [`crate::node::PrimitiveValueListNode`].
 ///
-/// Kysely types these fields as `unknown`. Rust needs a concrete owned type,
-/// so this enum covers the primitive and structured values that can appear in
-/// SQL parameters. `i128` represents JavaScript `bigint` values without losing
-/// the full signed 128-bit range.
+/// Bound parameters are scalar, driver-independent values. Feature-gated
+/// variants carry strongly typed values for databases and drivers that support
+/// them; decimal, UUID, date/time, and JSON values can also be stored as text
+/// when a backend has no native variant.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SqlValue {
     Null,
     Bool(bool),
     Int(i64),
     Float(f64),
-    BigInt(i128),
-    String(String),
+    Text(String),
     Bytes(Vec<u8>),
-    Array(Vec<SqlValue>),
+    #[cfg(feature = "decimal")]
+    Decimal(rust_decimal::Decimal),
+    #[cfg(feature = "uuid")]
+    Uuid(uuid::Uuid),
+    #[cfg(feature = "json")]
+    Json(serde_json::Value),
+    #[cfg(feature = "chrono")]
+    Date(chrono::NaiveDate),
+    #[cfg(feature = "chrono")]
+    Time(chrono::NaiveTime),
+    #[cfg(feature = "chrono")]
+    Timestamp(chrono::NaiveDateTime),
+    #[cfg(feature = "chrono")]
+    TimestampTz(chrono::DateTime<chrono::Utc>),
 }

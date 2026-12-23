@@ -34,14 +34,3 @@ pub(crate) fn walk_with<V: OperationNodeVisitor + ?Sized>(
     }
     VisitControl::Continue
 }
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl From<CommonTableExpressionNode> for WithNode {
-    fn from(expression: CommonTableExpressionNode) -> Self {
-        Self {
-            expressions: vec![expression],
-            recursive: None,
-        }
-    }
-}

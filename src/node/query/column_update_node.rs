@@ -1,7 +1,7 @@
 //! Mirrors Kysely's `ColumnUpdateNode`.
 
 use crate::node::{
-    OperationNode, ReferenceNode, ValueNode,
+    OperationNode,
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
 };
 
@@ -27,21 +27,6 @@ pub(crate) fn walk_column_update<V: OperationNodeVisitor + ?Sized>(
         return VisitControl::Break;
     }
     VisitControl::Continue
-}
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl<C, V> From<(C, V)> for ColumnUpdateNode
-where
-    C: Into<ReferenceNode>,
-    V: Into<ValueNode>,
-{
-    fn from((column, value): (C, V)) -> Self {
-        Self {
-            column: Box::new(column.into().into()),
-            value: Box::new(value.into().into()),
-        }
-    }
 }
 
 impl From<ColumnUpdateNode> for OperationNode {

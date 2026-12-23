@@ -74,14 +74,10 @@ fn visitor_recursively_visits_nested_nodes() {
         }
     }
 
-    let query: OperationNode = SelectQueryBuilder::from("users")
-        .select_many([
-            SelectionNode::from("id"),
-            SelectionNode::from("name"),
-            SelectionNode::from(OperationNode::ColumnNode(test_col("aliased")).as_("alias")),
-        ])
-        .select_all()
+    let query: OperationNode = Select::from("users")
+        .select(("id", "name", col("aliased").as_("alias")))
         .where_(col("left").eq(1))
+        .build()
         .into();
 
     let mut recorder = Recorder::default();
@@ -219,7 +215,7 @@ fn visitor_continue_skip_children_and_break_semantics() {
         }
     }
 
-    let query: OperationNode = SelectQueryBuilder::from("users").select("id").into();
+    let query: OperationNode = Select::from("users").select("id").build().into();
 
     let mut skip_select = SkipSelectChildren { visited: 0 };
 

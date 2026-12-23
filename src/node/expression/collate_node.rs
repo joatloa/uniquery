@@ -31,25 +31,3 @@ pub(crate) fn walk_collate<V: OperationNodeVisitor + ?Sized>(
     }
     VisitControl::Continue
 }
-
-// -------------------- Ergonomic Conversions --------------------
-
-impl From<&str> for CollateNode {
-    fn from(value: &str) -> Self {
-        Self {
-            collation: identifier(value),
-        }
-    }
-}
-
-impl From<String> for CollateNode {
-    fn from(value: String) -> Self {
-        Self {
-            collation: identifier(value),
-        }
-    }
-}
-
-fn identifier(name: impl Into<String>) -> IdentifierNode {
-    IdentifierNode { name: name.into() }
-}
