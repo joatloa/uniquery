@@ -1,9 +1,9 @@
 //! Fluent SQL query and expression builders.
 //!
-//! The statement builders ([`Select`], [`Insert`], [`Update`], [`Delete`],
-//! and [`Merge`]) produce operation nodes through `build()`. Expressions use
-//! the shared [`Expr`] type, with [`col`] for column references and [`val`]
-//! for bound values.
+//! Query builders ([`Select`], [`Insert`], [`Update`], [`Delete`],
+//! and [`Merge`]) and schema builders produce operation nodes through
+//! `build()`. Expressions use the shared [`Expr`] type, with [`col`]
+//! for column references and [`val`] for bound values.
 //!
 //! ```
 //! use uniquery::{Select, col};
@@ -17,9 +17,11 @@
 pub mod convert;
 pub mod expr;
 mod expression;
-mod statement;
+pub mod query;
+pub mod schema;
 
 pub use convert::{IntoColumn, IntoColumns, IntoTable, IntoTables, IntoValue, IntoValues, null};
 pub use expr::{Expr, all, cast, col, table, val};
 pub use expression::*;
-pub use statement::*;
+pub use query::*;
+pub use schema::*;

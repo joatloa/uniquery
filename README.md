@@ -6,7 +6,7 @@ Uniquery constructs SQL queries as inspectable operation nodes and compiles them
 
 ## Features
 
-- Fluent `Select`, `Insert`, `Update`, `Delete`, and `Merge` builders.
+- Fluent query and schema-management builders, including `CreateTable`, `AlterTable`, and `DropTable`.
 - A shared `Expr` type for values, references, comparisons, functions, and nested expressions.
 - Typed conversions for columns, values, and lists, including mixed-type tuples.
 - Parameterized SQL generation for SQLite, MySQL, and PostgreSQL.
@@ -94,6 +94,29 @@ let delete = Delete::from("sessions")
     .where_(col("expired").eq(true))
     .build();
 ```
+
+### Schema management
+
+Schema builders produce inspectable operation nodes and use the same `build()`
+and `Into<OperationNode>` patterns as query builders.
+
+```rust
+use uniquery::{CreateSchema, CreateTable, DropTable};
+use uniquery::node::{ColumnDataType, OnCommitAction};
+
+let schema = CreateSchema::new("app").if_not_exists().build();
+let table = CreateTable::new("app.sessions")
+    .temporary()
+    .add_column("id", ColumnDataType::Integer)
+    .on_commit(OnCommitAction::PreserveRows)
+    .build();
+let drop = DropTable::new("app.sessions").if_exists().cascade().build();
+# let _ = (schema, table, drop);
+```
+
+The crate also provides `CreateIndex`, `DropIndex`, `CreateView`, `DropView`,
+`RefreshMaterializedView`, `CreateType`, `DropType`, `AlterType`, and
+`AlterTable` builders.
 
 ### Values versus column references
 
