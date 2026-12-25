@@ -1,3 +1,40 @@
+//! A SQL query builder and compiler for PostgreSQL, MySQL and SQLite.
+//!
+//! Statements are built with a fluent API, kept as an inspectable syntax tree,
+//! and compiled to SQL with the values bound as parameters. Uniquery does not
+//! connect to a database: pass the SQL and parameters to your driver.
+//!
+//! # Example
+//!
+//! ```
+//! use uniquery::{Select, col, compiler::PostgresDialect};
+//!
+//! let query = Select::from("users")
+//!     .select(("id", "email"))
+//!     .where_(col("active").eq(true))
+//!     .order_by("id")
+//!     .limit(20);
+//!
+//! let compiled = query.compile::<PostgresDialect>()?;
+//! assert_eq!(
+//!     compiled.sql,
+//!     r#"SELECT "id", "email" FROM "users" WHERE "active" = $1 ORDER BY "id" LIMIT $2"#,
+//! );
+//! assert_eq!(compiled.parameters.len(), 2);
+//! # Ok::<(), uniquery::compiler::CompileError>(())
+//! ```
+//!
+//! # Modules
+//!
+//! - [`builder`]: query, schema and expression builders, also re-exported here.
+//! - [`node`]: the syntax tree, with its visitor and transformer.
+//! - [`compiler`]: turns a tree into SQL for a dialect.
+//!
+//! # Optional features
+//!
+//! `chrono`, `uuid`, `decimal` and `json` allow values of those types to be
+//! bound as parameters. None is enabled by default.
+
 pub mod builder;
 pub mod compiler;
 pub mod node;

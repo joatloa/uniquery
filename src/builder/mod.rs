@@ -1,16 +1,22 @@
-//! Fluent SQL query and expression builders.
+//! Fluent builders for queries, schema statements and expressions.
 //!
-//! Query builders ([`Select`], [`Insert`], [`Update`], [`Delete`],
-//! and [`Merge`]) and schema builders produce operation nodes through
-//! `build()`. Expressions use the shared [`Expr`] type, with [`col`]
-//! for column references and [`val`] for bound values.
+//! - Queries: [`Select`], [`Insert`], [`Update`], [`Delete`] and [`Merge`].
+//! - Schema: [`CreateTable`], [`AlterTable`], [`DropTable`], and builders for
+//!   indexes, views, types and schemas.
+//! - Expressions: [`Expr`], started with [`col`] for a column, [`val`] for a
+//!   bound value, or a function such as [`count`] or [`case`].
+//!
+//! Builder methods take and return the builder, so calls chain. A finished
+//! builder converts into an [`OperationNode`](crate::node::OperationNode), and
+//! a [`Select`] can be used wherever an expression or a table is expected.
 //!
 //! ```
-//! use uniquery::{Select, col};
-//! let query = Select::from("users")
-//!     .select(("id", "email"))
-//!     .where_(col("active").eq(true))
-//!     .build();
+//! use uniquery::builder::*;
+//!
+//! let banned = Select::from("bans").select("user_id");
+//! let query = Delete::from("sessions")
+//!     .where_(col("user_id").in_(banned))
+//!     .returning("id");
 //! # let _ = query;
 //! ```
 

@@ -1,7 +1,33 @@
-//! Shared SQL compilation for the supported SQL dialects.
+//! Turns a syntax tree into SQL for PostgreSQL, MySQL or SQLite.
 //!
-//! The implementation follows Kysely's `DefaultQueryCompiler` semantics. Dialects
-//! provide only the small set of configuration points that differ between engines.
+//! [`PostgresDialect`], [`MysqlDialect`] and [`SqliteDialect`] implement
+//! [`SqlCompiler`]. The result is a [`CompiledQuery`]: the SQL text and its
+//! parameters, in placeholder order. A statement that is incomplete, or uses a
+//! [`Feature`] the dialect lacks, is a [`CompileError`]. Not every
+//! unsupported construct is detected yet.
+//!
+//! Query builders have a `compile` method. Any tree can also be compiled
+//! directly:
+//!
+//! ```
+//! use uniquery::builder::{Select, col};
+//! use uniquery::compiler::{MysqlDialect, SqlCompiler};
+//! use uniquery::node::OperationNode;
+//!
+//! let tree: OperationNode = Select::from("users")
+//!     .select("id")
+//!     .where_(col("age").gte(18))
+//!     .into();
+//! let compiled = MysqlDialect::compile_query(&tree)?;
+//! assert_eq!(compiled.sql, "SELECT `id` FROM `users` WHERE `age` >= ?");
+//! # Ok::<(), uniquery::compiler::CompileError>(())
+//! ```
+//!
+//! To support another engine, implement [`SqlCompiler`] and override the hooks
+//! where its syntax differs.
+//!
+//! The shared implementation follows the semantics of Kysely's
+//! `DefaultQueryCompiler`.
 
 use std::{error, fmt};
 
