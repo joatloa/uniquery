@@ -9,7 +9,7 @@ pub struct OverBuilder {
 }
 
 impl OverBuilder {
-    // ---------- Construction
+    // ----- Construction
 
     /// Creates a builder from the supplied node or required input.
     ///
@@ -21,7 +21,7 @@ impl OverBuilder {
         Self { over_node }
     }
 
-    // ---------- Ordering and Grouping
+    // ----- Ordering and Grouping
 
     /// Appends ORDER BY expressions to the window. Repeated calls append.
     pub fn order_by(mut self, items: impl IntoSortKeys) -> Self {
@@ -51,7 +51,7 @@ impl OverBuilder {
         self
     }
 
-    // ---------- Frames
+    // ----- Frames
 
     fn frame(mut self, units: FrameUnits, start: FrameBound, end: FrameBound) -> Self {
         self.over_node.frame = Some(WindowFrame { units, start, end });
@@ -80,7 +80,7 @@ impl OverBuilder {
         self.frame(FrameUnits::Groups, start, end)
     }
 
-    // ---------- Operation Node Access
+    // ----- Build
 
     /// Consumes the builder and returns its operation node.
     ///

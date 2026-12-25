@@ -5,8 +5,10 @@ use sea_query::{
     CommonTableExpression, Expr, ExprTrait, Func, OnConflict, Order, PostgresQueryBuilder, Query,
     WindowStatement,
 };
-use uniquery::builder::{self as uq, col, count, row_number, sum, window};
-use uniquery::node::OperationNode;
+use uniquery::{
+    builder::{self as uq, col, count, row_number, sum, window},
+    node::OperationNode,
+};
 
 use crate::support::{compare, uniquery_only};
 

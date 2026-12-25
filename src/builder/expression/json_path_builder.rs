@@ -1,5 +1,7 @@
 use crate::{builder::expr::Expr, node::*};
 
+// -------------------- Path Builder --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JSONPathBuilder {
     node: JSONPathSource,
@@ -12,8 +14,6 @@ enum JSONPathSource {
 }
 
 impl JSONPathBuilder {
-    // ---------- Construction
-
     /// Creates a builder from the supplied node or required input.
     ///
     /// # Example
@@ -25,8 +25,6 @@ impl JSONPathBuilder {
             node: JSONPathSource::ReferenceNode(node.into()),
         }
     }
-
-    // ---------- Path Traversal
 
     /// Creates a JSON path builder from an existing path.
     ///
@@ -113,17 +111,15 @@ impl JSONPathBuilder {
     }
 }
 
-// -------------------- Section --------------------
-
 #[derive(Debug, Clone, PartialEq)]
+
+// -------------------- Traversed Path --------------------
 
 pub struct TraversedJSONPathBuilder {
     node: JSONPathSource,
 }
 
 impl TraversedJSONPathBuilder {
-    // ---------- Path Traversal
-
     /// Appends an array-index traversal to the JSON path.
     ///
     /// # Example
@@ -143,10 +139,6 @@ impl TraversedJSONPathBuilder {
         JSONPathBuilder { node: self.node }.key(key)
     }
 
-    // ---------- Expression Modifiers
-
-    // ---------- Operation Node Access
-
     /// Consumes the builder and returns its operation node.
     ///
     /// # Example
@@ -160,6 +152,8 @@ impl TraversedJSONPathBuilder {
         }
     }
 }
+
+// -------------------- Path Index --------------------
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum JSONPathIndex {
@@ -183,6 +177,8 @@ impl From<i32> for JSONPathIndex {
         Self::Index(value)
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<TraversedJSONPathBuilder> for OperationNode {
     fn from(builder: TraversedJSONPathBuilder) -> Self {

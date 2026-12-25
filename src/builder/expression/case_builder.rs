@@ -3,6 +3,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Constructors --------------------
+
 /// Starts a SQL `CASE` expression.
 ///
 /// ```
@@ -35,14 +37,14 @@ pub fn case_of(value: impl IntoValue) -> CaseBuilder {
     builder
 }
 
+// -------------------- CASE Builders --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CaseBuilder {
     node: CaseNode,
 }
 
 impl CaseBuilder {
-    // ---------- Construction
-
     /// Creates a builder from the supplied node or required input.
     ///
     /// # Example
@@ -52,8 +54,6 @@ impl CaseBuilder {
     pub fn new(node: CaseNode) -> Self {
         Self { node }
     }
-
-    // ---------- Branches
 
     /// Appends a WHEN condition to the CASE expression.
     ///
@@ -71,8 +71,6 @@ impl CaseBuilder {
     }
 }
 
-// -------------------- Section --------------------
-
 #[derive(Debug, Clone, PartialEq)]
 
 pub struct CaseThenBuilder {
@@ -80,8 +78,6 @@ pub struct CaseThenBuilder {
 }
 
 impl CaseThenBuilder {
-    // ---------- CASE Results
-
     /// Sets the result for the most recently appended WHEN condition.
     ///
     /// # Example
@@ -97,8 +93,6 @@ impl CaseThenBuilder {
     }
 }
 
-// -------------------- Section --------------------
-
 #[derive(Debug, Clone, PartialEq)]
 
 pub struct CaseWhenBuilder {
@@ -106,8 +100,6 @@ pub struct CaseWhenBuilder {
 }
 
 impl CaseWhenBuilder {
-    // ---------- Branches
-
     /// Appends a WHEN condition to the CASE expression.
     ///
     /// # Example
@@ -122,8 +114,6 @@ impl CaseWhenBuilder {
 
         CaseThenBuilder { node: self.node }
     }
-
-    // ---------- CASE Results
 
     /// Sets the ELSE result for the CASE expression.
     ///

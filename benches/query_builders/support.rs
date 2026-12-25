@@ -4,8 +4,12 @@ use std::hint::black_box;
 
 use criterion::Criterion;
 use sea_query::Value;
-use uniquery::compiler::{CompiledQuery, PostgresDialect, SqlCompiler};
-use uniquery::node::{OperationNode, SqlValue};
+use uniquery::{
+    compiler::{CompiledQuery, PostgresDialect, SqlCompiler},
+    node::{OperationNode, SqlValue},
+};
+
+// -------------------- Same-work Check --------------------
 
 /// Removes what the two libraries are expected to disagree on: letter case,
 /// identifier quotes, parentheses, spacing, and the order of a column's
@@ -55,6 +59,8 @@ fn assert_same_work(name: &str, ours: &OperationNode, theirs: (String, Vec<Value
     let values: Vec<SqlValue> = values.iter().map(sea_value).collect();
     assert_eq!(ours.parameters, values, "{name}: different parameters");
 }
+
+// -------------------- Measurements --------------------
 
 /// A statement both libraries can build.
 pub fn compare<S>(

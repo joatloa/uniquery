@@ -1,13 +1,12 @@
 //! `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `MERGE`.
 
-#[macro_use]
-mod shared;
 mod cte;
 mod delete;
 mod insert;
 mod join;
 mod merge;
 mod select;
+mod shared;
 mod update;
 
 pub use cte::{Cte, IntoCteName};

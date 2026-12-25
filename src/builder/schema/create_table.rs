@@ -18,6 +18,8 @@ pub struct CreateTable {
 }
 
 impl CreateTable {
+    // ----- Construction
+
     /// Starts creating a table.
     pub fn new(name: impl AsRef<str>) -> Self {
         Self {
@@ -35,6 +37,8 @@ impl CreateTable {
             },
         }
     }
+
+    // ----- Definitions
 
     pub fn column(mut self, column: Column) -> Self {
         self.node.columns.push(column.into());
@@ -85,6 +89,8 @@ impl CreateTable {
         self.push_index(name, columns, true)
     }
 
+    // ----- Table Options
+
     /// `CREATE TABLE ... AS SELECT`.
     pub fn as_select(mut self, query: Select) -> Self {
         self.node.select_query = Some(Box::new(query.into()));
@@ -126,6 +132,8 @@ impl CreateTable {
         self.node.on_commit = Some(action);
         self
     }
+
+    // ----- Build
 
     /// Returns the finished operation node.
     pub fn build(self) -> CreateTableNode {

@@ -6,6 +6,8 @@
 
 use uniquery::{builder::*, node::*};
 
+// -------------------- Helpers --------------------
+
 fn count<T>(items: &Option<Vec<T>>) -> usize {
     items.as_ref().map_or(0, Vec::len)
 }
@@ -20,8 +22,11 @@ fn recent_orders() -> Select {
         .where_(col("total").gt(100))
 }
 
+// -------------------- SELECT --------------------
+
 #[test]
 fn select_fills_every_clause() {
+    // ----- Execute
     let SelectQueryNode {
         from,
         selections,
@@ -66,6 +71,7 @@ fn select_fills_every_clause() {
         .explain_format(ExplainFormat::Json)
         .build();
 
+    // ----- Verify
     assert_eq!(from.unwrap().froms.len(), 2);
     assert_eq!(count(&selections), 2);
     assert_eq!(count(&distinct_on), 1);
@@ -111,8 +117,11 @@ fn select_fills_every_clause() {
     assert!(top.is_none());
 }
 
+// -------------------- INSERT --------------------
+
 #[test]
 fn insert_fills_every_clause() {
+    // ----- Execute
     let InsertQueryNode {
         into,
         columns,
@@ -147,6 +156,7 @@ fn insert_fills_every_clause() {
         .explain_analyze()
         .build();
 
+    // ----- Verify
     let into = into.unwrap();
     assert_eq!(into.table.schema.as_ref().unwrap().name, "shop");
     assert_eq!(count(&columns), 2);
@@ -170,6 +180,7 @@ fn insert_fills_every_clause() {
 
 #[test]
 fn insert_sources_and_conflict_targets() {
+    // ----- Rows from a query
     let copied = Insert::into("t")
         .replace()
         .from_select(recent_orders())
@@ -180,10 +191,12 @@ fn insert_sources_and_conflict_targets() {
         Some(OperationNode::SelectQueryNode(_))
     ));
 
+    // ----- Default values
     let empty = Insert::into("t").values(val(1)).default_values().build();
     assert_eq!(empty.default_values, Some(true));
     assert!(empty.values.is_none());
 
+    // ----- Named constraint target
     let named = Insert::into("t")
         .on_constraint("t_pkey")
         .do_nothing()
@@ -192,6 +205,7 @@ fn insert_sources_and_conflict_targets() {
     assert_eq!(conflict.constraint.unwrap().name, "t_pkey");
     assert_eq!(conflict.do_nothing, Some(true));
 
+    // ----- Expression target
     let by_expression = Insert::into("t")
         .on_conflict_expr(function("lower", "email"))
         .do_nothing()
@@ -200,8 +214,11 @@ fn insert_sources_and_conflict_targets() {
     assert!(conflict.index_expression.is_some() && conflict.columns.is_none());
 }
 
+// -------------------- UPDATE --------------------
+
 #[test]
 fn update_fills_every_clause() {
+    // ----- Execute
     let UpdateQueryNode {
         table,
         from,
@@ -230,6 +247,7 @@ fn update_fills_every_clause() {
         .explain()
         .build();
 
+    // ----- Verify
     assert!(matches!(*table.unwrap(), OperationNode::AliasNode(_)));
     assert_eq!(from.unwrap().froms.len(), 1);
     assert_eq!(count(&joins), 1);
@@ -240,8 +258,11 @@ fn update_fills_every_clause() {
     assert!(top.is_none() && output.is_none());
 }
 
+// -------------------- DELETE --------------------
+
 #[test]
 fn delete_fills_every_clause() {
+    // ----- Execute
     let DeleteQueryNode {
         from,
         using,
@@ -268,6 +289,7 @@ fn delete_fills_every_clause() {
         .explain()
         .build();
 
+    // ----- Verify
     assert_eq!(from.froms.len(), 2);
     assert_eq!(using.unwrap().tables.len(), 2);
     assert_eq!(count(&joins), 1);
@@ -277,8 +299,11 @@ fn delete_fills_every_clause() {
     assert!(top.is_none() && output.is_none());
 }
 
+// -------------------- MERGE --------------------
+
 #[test]
 fn merge_fills_every_clause() {
+    // ----- Execute
     let MergeQueryNode {
         into,
         using,
@@ -306,6 +331,7 @@ fn merge_fills_every_clause() {
         .explain()
         .build();
 
+    // ----- Verify
     assert!(matches!(into, MergeTargetNode::Alias(_)));
     assert_eq!(using.unwrap().join_type, JoinType::Using);
     let branches: Vec<_> = whens
@@ -325,6 +351,8 @@ fn merge_fills_every_clause() {
     assert_eq!(count(&end_modifiers), 1);
     assert!(top.is_none() && output.is_none());
 }
+
+// -------------------- Joins --------------------
 
 #[test]
 fn joins_cover_every_join_type() {
@@ -353,6 +381,8 @@ fn joins_cover_every_join_type() {
         assert_eq!(node.on.is_none(), unconditional, "{:?}", node.join_type);
     }
 }
+
+// -------------------- Builder Re-entry --------------------
 
 #[test]
 fn a_built_node_reenters_its_builder() {

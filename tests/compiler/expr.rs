@@ -9,6 +9,8 @@ use uniquery::{
 
 use crate::run;
 
+// -------------------- Helpers --------------------
+
 fn database() -> Connection {
     let database = Connection::open_in_memory().unwrap();
     database
@@ -34,8 +36,11 @@ fn rows(query: &Select) -> Vec<String> {
     run(&database(), &compiled.sql, &compiled.parameters)
 }
 
+// -------------------- Operators and Conditions --------------------
+
 #[test]
 fn a_search_condition_in_every_dialect() {
+    // ----- Setup
     let condition = col("price")
         .mul(col("qty"))
         .gte(40)
@@ -43,6 +48,7 @@ fn a_search_condition_in_every_dialect() {
         .and(col("tag").eq("old").not().or(col("tag").is_null()));
     let query = Select::from("items").select("name").where_(condition);
 
+    // ----- Verify
     let postgres = query.compile::<PostgresDialect>().unwrap();
     assert_eq!(
         postgres.sql,
@@ -81,6 +87,7 @@ fn arithmetic_keeps_the_shape_of_the_tree() {
 
 #[test]
 fn ranges_lists_tuples_and_subqueries() {
+    // ----- Setup
     let expensive = Select::from("items")
         .select("id")
         .where_(col("price").gt(5));
@@ -95,17 +102,22 @@ fn ranges_lists_tuples_and_subqueries() {
         .where_(tuple((col("id"), col("name"))).ne(tuple((2, "pear"))))
         .where_(exists(expensive))
         .order_by("id");
+
+    // ----- Verify
     assert_eq!(
         query.compile::<PostgresDialect>().unwrap().sql,
         r#"SELECT "id" FROM "items" WHERE ("price" BETWEEN $1 AND $2 OR "id" IN (SELECT "id" FROM "items" WHERE "price" > $3)) AND "id" NOT IN ($4, $5) AND ("id", "name") <> ($6, $7) AND EXISTS (SELECT "id" FROM "items" WHERE "price" > $8) ORDER BY "id""#
     );
     assert_eq!(rows(&query), ["1", "3"]);
 
+    // ----- Empty list
     let nothing = Select::from("items")
         .select("id")
         .where_(col("id").in_(Vec::<i64>::new()));
     assert!(rows(&nothing).is_empty());
 }
+
+// -------------------- CASE, CAST and Raw SQL --------------------
 
 #[test]
 fn case_cast_raw_sql_and_null() {
@@ -141,8 +153,11 @@ fn case_cast_raw_sql_and_null() {
     );
 }
 
+// -------------------- Aggregates and Windows --------------------
+
 #[test]
 fn aggregates_and_window_functions() {
+    // ----- Aggregates
     let totals = Select::from("items").select((
         count_all().as_("rows"),
         count(col("tag")).distinct().as_("tags"),
@@ -153,6 +168,7 @@ fn aggregates_and_window_functions() {
     ));
     assert_eq!(rows(&totals), ["3|2|60|apple,pear"]);
 
+    // ----- Window functions
     let windows = Select::from("items")
         .select((
             row_number()
@@ -177,6 +193,8 @@ fn aggregates_and_window_functions() {
     assert_eq!(rows(&windows), ["3|50|null", "2|60|apple", "1|10|pear"]);
 }
 
+// -------------------- JSON --------------------
+
 #[test]
 fn json_access() {
     let query = Select::from("items")
@@ -195,6 +213,8 @@ fn json_access() {
         r#"SELECT `data`->>'color' AS `color`, `data`->>'$."sizes"[0]' AS `first` FROM `items` ORDER BY `id`"#
     );
 }
+
+// -------------------- Safety and Errors --------------------
 
 #[test]
 fn hostile_text_stays_data() {
@@ -233,6 +253,7 @@ fn misuse_does_not_compile() {
     feature = "decimal",
     feature = "json"
 ))]
+// -------------------- Optional Value Types --------------------
 #[test]
 fn optional_value_types_are_bound_as_parameters() {
     let id = uuid::Uuid::nil();
@@ -262,8 +283,11 @@ fn optional_value_types_are_bound_as_parameters() {
     );
 }
 
+// -------------------- Remaining Operators and Functions --------------------
+
 #[test]
 fn every_remaining_operator() {
+    // ----- Arithmetic, comparisons and NULL
     let query = Select::new().select((
         lit(7).div(lit(2)),
         lit(7).rem(lit(2)),
@@ -277,11 +301,13 @@ fn every_remaining_operator() {
     ));
     assert_eq!(rows(&query), ["3|1|1|1|0|1|1|1|1"]);
 
+    // ----- NULL ordering
     let sorted = Select::from("items")
         .select("id")
         .order_by((col("tag").nulls_first(), col("id").asc()));
     assert_eq!(rows(&sorted), ["2", "1", "3"]);
 
+    // ----- Negated ILIKE
     let ilike = Select::from("t")
         .select("a")
         .where_(col("a").not_ilike("x%"));
@@ -293,9 +319,11 @@ fn every_remaining_operator() {
 
 #[test]
 fn every_remaining_function_and_frame() {
+    // ----- Aggregates
     let totals = Select::from("items").select((max("price"), min("price"), avg("qty")));
     assert_eq!(rows(&totals), ["9|3|20"]);
 
+    // ----- Window frames
     let ranked = Select::from("items")
         .select((
             rank().over(window().order_by("tag")),
@@ -314,6 +342,7 @@ fn every_remaining_function_and_frame() {
         .order_by("id");
     assert_eq!(rows(&ranked), ["2|2|50|60", "1|1|60|10", "3|3|60|0"]);
 
+    // ----- PostgreSQL functions
     let postgres = Select::from("t").select((json_agg("a"), to_json("a"), any("b")));
     assert_eq!(
         postgres.compile::<PostgresDialect>().unwrap().sql,

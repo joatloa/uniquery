@@ -6,6 +6,8 @@ use crate::node::{
     SelectionExpressionNode, SelectionNode, SqlValue, TableNode, ValueNode,
 };
 
+// -------------------- Conversion traits --------------------
+
 /// One expression where a bare string is a **name**.
 ///
 /// `"age"` and `"person.age"` are column references. Use [`val`](super::expr::val)
@@ -13,19 +15,6 @@ use crate::node::{
 pub trait IntoExpr {
     /// Converts into an expression.
     fn into_expr(self) -> Expr;
-}
-
-/// One item of `select` or `returning`: any [`IntoExpr`], an [`Aliased`] or a
-/// [`Star`]. The strings `"name AS alias"` work here.
-pub trait IntoSelection {
-    /// Converts into a node.
-    fn into_selection(self) -> SelectionNode;
-}
-
-/// One `ORDER BY` item: any [`IntoExpr`] or a [`SortKey`].
-pub trait IntoSortKey {
-    /// Converts into a sort key.
-    fn into_sort_key(self) -> SortKey;
 }
 
 /// One expression where a bare string is a **bound value**.
@@ -46,6 +35,19 @@ pub trait IntoValue {
     fn into_value(self) -> Expr;
 }
 
+/// One item of `select` or `returning`: any [`IntoExpr`], an [`Aliased`] or a
+/// [`Star`]. The strings `"name AS alias"` work here.
+pub trait IntoSelection {
+    /// Converts into a node.
+    fn into_selection(self) -> SelectionNode;
+}
+
+/// One `ORDER BY` item: any [`IntoExpr`] or a [`SortKey`].
+pub trait IntoSortKey {
+    /// Converts into a sort key.
+    fn into_sort_key(self) -> SortKey;
+}
+
 /// One table source: a name such as `"schema.table"` or `"users AS u"`, an
 /// aliased table, or a subquery.
 pub trait IntoTable {
@@ -53,11 +55,21 @@ pub trait IntoTable {
     fn into_table(self) -> OperationNode;
 }
 
+// -------------------- List conversion traits --------------------
+
 /// A list of [`IntoExpr`] items: one item, a tuple, an array or a `Vec`. `()` is
 /// the empty list.
 pub trait IntoExprs {
     /// Converts into a list of expressions.
     fn into_exprs(self) -> Vec<Expr>;
+}
+
+/// A list of [`IntoValue`] items: one item, a tuple, an array or a `Vec`.
+///
+/// `Vec<u8>` and `&[u8]` are a single bytes value, not a list.
+pub trait IntoValues {
+    /// Converts into a list of expressions.
+    fn into_values(self) -> Vec<Expr>;
 }
 
 /// A list of [`IntoSelection`] items.
@@ -70,14 +82,6 @@ pub trait IntoSelections {
 pub trait IntoSortKeys {
     /// Converts into a list of sort keys.
     fn into_sort_keys(self) -> Vec<SortKey>;
-}
-
-/// A list of [`IntoValue`] items: one item, a tuple, an array or a `Vec`.
-///
-/// `Vec<u8>` and `&[u8]` are a single bytes value, not a list.
-pub trait IntoValues {
-    /// Converts into a list of expressions.
-    fn into_values(self) -> Vec<Expr>;
 }
 
 /// A list of [`IntoTable`] items: one item, a tuple, an array or a `Vec`.
@@ -93,21 +97,7 @@ impl IntoValue for Expr {
         self
     }
 }
-impl IntoTable for Expr {
-    fn into_table(self) -> OperationNode {
-        self.0
-    }
-}
-impl IntoTable for TableNode {
-    fn into_table(self) -> OperationNode {
-        self.into()
-    }
-}
-impl IntoTable for Aliased {
-    fn into_table(self) -> OperationNode {
-        self.into()
-    }
-}
+
 impl IntoSelection for Aliased {
     fn into_selection(self) -> SelectionNode {
         SelectionNode {
@@ -115,6 +105,7 @@ impl IntoSelection for Aliased {
         }
     }
 }
+
 impl IntoSelection for Star {
     fn into_selection(self) -> SelectionNode {
         SelectionNode {
@@ -122,6 +113,7 @@ impl IntoSelection for Star {
         }
     }
 }
+
 impl IntoSortKey for SortKey {
     fn into_sort_key(self) -> SortKey {
         self
@@ -202,40 +194,10 @@ macro_rules! names {
                     SortKey::new(self.into_expr().0)
                 }
             }
-
-            impl IntoTable for $ty {
-                fn into_table(self) -> OperationNode {
-                    let (name, alias) = split_alias(AsRef::<str>::as_ref(&self));
-                    let node = OperationNode::from(table(name));
-                    match alias {
-                        Some(alias) => Aliased::new(node, alias).into(),
-                        None => node,
-                    }
-                }
-            }
         )+
     };
 }
-
 names!(&str, String, &String);
-
-impl From<&str> for TableNode {
-    fn from(name: &str) -> Self {
-        table(name)
-    }
-}
-
-impl From<String> for TableNode {
-    fn from(name: String) -> Self {
-        table(name)
-    }
-}
-
-impl From<&String> for TableNode {
-    fn from(name: &String) -> Self {
-        table(name)
-    }
-}
 
 // -------------------- Values --------------------
 
@@ -255,6 +217,7 @@ macro_rules! value {
         }
     };
 }
+
 value!(bool, SqlValue::Bool);
 value!(i8, |value: i8| SqlValue::Int(value as i64));
 value!(i16, |value: i16| SqlValue::Int(value as i64));
@@ -268,6 +231,7 @@ value!(&str, |value: &str| SqlValue::Text(value.to_owned()));
 value!(String, SqlValue::Text);
 value!(Vec<u8>, SqlValue::Bytes);
 value!(&[u8], |value: &[u8]| SqlValue::Bytes(value.to_vec()));
+
 #[cfg(feature = "decimal")]
 value!(rust_decimal::Decimal, SqlValue::Decimal);
 #[cfg(feature = "uuid")]
@@ -306,7 +270,63 @@ pub fn null() -> Expr {
     SqlValue::Null.into_value()
 }
 
-// -------------------- Lists --------------------
+// -------------------- Tables --------------------
+
+impl IntoTable for Expr {
+    fn into_table(self) -> OperationNode {
+        self.0
+    }
+}
+
+impl IntoTable for TableNode {
+    fn into_table(self) -> OperationNode {
+        self.into()
+    }
+}
+
+impl IntoTable for Aliased {
+    fn into_table(self) -> OperationNode {
+        self.into()
+    }
+}
+
+macro_rules! tables {
+    ($($ty:ty),+) => {
+        $(
+            impl IntoTable for $ty {
+                fn into_table(self) -> OperationNode {
+                    let (name, alias) = split_alias(AsRef::<str>::as_ref(&self));
+                    let node = OperationNode::from(table(name));
+                    match alias {
+                        Some(alias) => Aliased::new(node, alias).into(),
+                        None => node,
+                    }
+                }
+            }
+        )+
+    };
+}
+tables!(&str, String, &String);
+
+impl From<&str> for TableNode {
+    fn from(name: &str) -> Self {
+        table(name)
+    }
+}
+
+impl From<String> for TableNode {
+    fn from(name: String) -> Self {
+        table(name)
+    }
+}
+
+impl From<&String> for TableNode {
+    fn from(name: &String) -> Self {
+        table(name)
+    }
+}
+
+// -------------------- List implementations --------------------
 
 macro_rules! tuple {
     ($list:ident, $method:ident, $item:ty, $one:ident, $conv:ident; $($t:ident $i:tt),+) => {
@@ -353,7 +373,9 @@ macro_rules! lists {
         tuple!($list, $method, $item, $one, $conv; A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10, L 11, M 12, N 13, O 14, P 15);
     };
 }
+
 lists!(IntoExprs, into_exprs, Expr, IntoExpr, into_expr);
+lists!(IntoValues, into_values, Expr, IntoValue, into_value);
 lists!(
     IntoSelections,
     into_selections,
@@ -368,7 +390,6 @@ lists!(
     IntoSortKey,
     into_sort_key
 );
-lists!(IntoValues, into_values, Expr, IntoValue, into_value);
 lists!(
     IntoTables,
     into_tables,
@@ -382,6 +403,7 @@ impl IntoExprs for () {
         Vec::new()
     }
 }
+
 impl IntoValues for () {
     fn into_values(self) -> Vec<Expr> {
         Vec::new()

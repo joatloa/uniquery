@@ -5,6 +5,8 @@
 
 use uniquery::{builder::*, node::*};
 
+// -------------------- Helpers --------------------
+
 fn column_name(column: &ColumnNode) -> &str {
     &column.column.name
 }
@@ -13,8 +15,11 @@ fn schema_of(name: &SchemableIdentifierNode) -> Option<&str> {
     name.schema.as_ref().map(|schema| schema.name.as_str())
 }
 
+// -------------------- Columns --------------------
+
 #[test]
 fn a_column_fills_every_option() {
+    // ----- Setup
     let column = Column::new("org_id", ColumnDataType::BigInt)
         .if_not_exists()
         .unsigned()
@@ -32,6 +37,8 @@ fn a_column_fills_every_option() {
         )
         .identity_always()
         .modifier("COLLATE nocase");
+
+    // ----- Execute
     let ColumnDefinitionNode {
         column,
         data_type,
@@ -51,6 +58,7 @@ fn a_column_fills_every_option() {
         if_not_exists,
     } = column.into();
 
+    // ----- Verify
     assert_eq!(column_name(&column), "org_id");
     assert!(matches!(*data_type, OperationNode::DataTypeNode(_)));
     let references = references.unwrap();
@@ -76,6 +84,7 @@ fn a_column_fills_every_option() {
     // `identity` is the SQL Server spelling and has no builder method.
     assert!(front_modifiers.is_none() && identity.is_none());
 
+    // ----- Generated column
     let computed: ColumnDefinitionNode = Column::new("total", ColumnDataType::Integer)
         .generated_as(col("price").mul(col("qty")))
         .stored()
@@ -85,8 +94,11 @@ fn a_column_fills_every_option() {
     assert_eq!(generated.stored, Some(true));
 }
 
+// -------------------- Constraints --------------------
+
 #[test]
 fn every_kind_of_constraint() {
+    // ----- Setup
     let constraints: Vec<ConstraintNode> = [
         Constraint::primary_key(("a", "b"))
             .name("pk")
@@ -101,6 +113,7 @@ fn every_kind_of_constraint() {
     .map(Into::into)
     .into();
 
+    // ----- Verify
     match &constraints[..] {
         [
             ConstraintNode::PrimaryKey(primary),
@@ -121,8 +134,11 @@ fn every_kind_of_constraint() {
     }
 }
 
+// -------------------- CREATE TABLE --------------------
+
 #[test]
 fn create_table_fills_every_field() {
+    // ----- Execute
     let CreateTableNode {
         table,
         columns,
@@ -147,6 +163,7 @@ fn create_table_fills_every_field() {
         .modifier("WITHOUT ROWID")
         .build();
 
+    // ----- Verify
     assert_eq!(schema_of(&table.table), Some("app"));
     assert_eq!(columns.len(), 2);
     assert_eq!(constraints.unwrap().len(), 1);
@@ -159,14 +176,18 @@ fn create_table_fills_every_field() {
     assert_eq!(end_modifiers.unwrap().len(), 1);
     assert!(select_query.is_none());
 
+    // ----- CREATE TABLE AS
     let copy = CreateTable::new("copy")
         .as_select(Select::from("users").select("id"))
         .build();
     assert!(copy.select_query.is_some());
 }
 
+// -------------------- ALTER TABLE --------------------
+
 #[test]
 fn alter_table_keeps_changes_in_order() {
+    // ----- Execute
     let AlterTableNode {
         table,
         rename_to,
@@ -198,6 +219,7 @@ fn alter_table_keeps_changes_in_order() {
         .set_schema("app")
         .build();
 
+    // ----- Verify
     assert_eq!(table.table.identifier.name, "users");
     assert!(rename_to.is_some() && set_schema.is_some());
     assert_eq!(rename_constraint.unwrap().new_name.name, "y");
@@ -229,6 +251,7 @@ fn alter_table_keeps_changes_in_order() {
         other => panic!("expected ALTER COLUMN, found {other:?}"),
     }
 
+    // ----- Drop constraint options
     let dropped = AlterTable::new("t")
         .drop_constraint(DropConstraint::new("c").if_exists().restrict())
         .build();
@@ -241,8 +264,11 @@ fn alter_table_keeps_changes_in_order() {
     }
 }
 
+// -------------------- Indexes --------------------
+
 #[test]
 fn indexes() {
+    // ----- CREATE INDEX
     let CreateIndexNode {
         name,
         table,
@@ -270,6 +296,7 @@ fn indexes() {
         assert_eq!(flag, Some(true));
     }
 
+    // ----- DROP INDEX
     let DropIndexNode {
         name,
         table,
@@ -285,8 +312,11 @@ fn indexes() {
     assert_eq!((if_exists, cascade), (Some(true), Some(true)));
 }
 
+// -------------------- Views --------------------
+
 #[test]
 fn views() {
+    // ----- CREATE VIEW
     let CreateViewNode {
         name,
         temporary,
@@ -317,6 +347,7 @@ fn views() {
     let view = CreateView::new("v").as_raw(raw).build();
     assert!(matches!(view.as_query, Some(CreateViewAsNode::Raw(_))));
 
+    // ----- DROP VIEW
     let DropViewNode {
         name,
         if_exists,
@@ -332,6 +363,7 @@ fn views() {
         assert_eq!(flag, Some(true));
     }
 
+    // ----- REFRESH MATERIALIZED VIEW
     let RefreshMaterializedViewNode {
         name,
         concurrently,
@@ -344,8 +376,11 @@ fn views() {
     assert_eq!((concurrently, with_no_data), (Some(true), Some(true)));
 }
 
+// -------------------- Tables and Schemas --------------------
+
 #[test]
 fn tables_and_schemas_are_created_and_dropped() {
+    // ----- DROP TABLE
     let DropTableNode {
         table,
         if_exists,
@@ -361,12 +396,14 @@ fn tables_and_schemas_are_created_and_dropped() {
         assert_eq!(flag, Some(true));
     }
 
+    // ----- CREATE SCHEMA
     let CreateSchemaNode {
         schema,
         if_not_exists,
     } = CreateSchema::new("app").if_not_exists().build();
     assert_eq!((schema.name.as_str(), if_not_exists), ("app", Some(true)));
 
+    // ----- DROP SCHEMA
     let DropSchemaNode {
         schema,
         if_exists,
@@ -376,14 +413,18 @@ fn tables_and_schemas_are_created_and_dropped() {
     assert_eq!((if_exists, cascade), (Some(true), Some(true)));
 }
 
+// -------------------- Types --------------------
+
 #[test]
 fn types() {
+    // ----- CREATE TYPE
     let CreateTypeNode { name, enum_values } = CreateType::new("app.mood")
         .as_enum(["calm", "busy"])
         .build();
     assert_eq!(schema_of(&name), Some("app"));
     assert_eq!(enum_values.unwrap().values.len(), 2);
 
+    // ----- DROP TYPE
     let DropTypeNode {
         name,
         additional_names,
@@ -394,6 +435,7 @@ fn types() {
     assert_eq!(additional_names.unwrap().len(), 1);
     assert_eq!((if_exists, cascade), (Some(true), Some(true)));
 
+    // ----- ALTER TYPE
     let AlterTypeNode {
         name,
         add_value,
@@ -433,6 +475,8 @@ fn types() {
             .is_some()
     );
 }
+
+// -------------------- Builder Re-entry --------------------
 
 #[test]
 fn a_built_node_reenters_its_builder() {

@@ -9,6 +9,8 @@ use uniquery::{
     node::{transformer::OperationNodeTransformer, *},
 };
 
+// -------------------- Identity and Renaming --------------------
+
 struct Identity;
 
 impl OperationNodeTransformer for Identity {}
@@ -42,6 +44,8 @@ fn an_override_reaches_every_identifier() {
     }
 }
 
+// -------------------- Adding a Filter --------------------
+
 /// Adds a tenant filter to every `SELECT`, including nested ones.
 struct Tenant;
 
@@ -74,6 +78,8 @@ fn an_override_can_reuse_the_default_recursion() {
         r#"SELECT "id" FROM "orders" WHERE "user_id" IN (SELECT "id" FROM "users") UNION SELECT "id" FROM "archive""#
     );
 }
+
+// -------------------- Absent and Empty --------------------
 
 #[test]
 fn absent_and_empty_stay_distinct() {

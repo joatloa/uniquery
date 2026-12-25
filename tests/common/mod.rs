@@ -11,6 +11,8 @@ pub fn corpus() -> Vec<OperationNode> {
     trees
 }
 
+// -------------------- Queries --------------------
+
 fn queries() -> Vec<OperationNode> {
     let inner = || Select::from("u").select("id");
     let select = Select::from("app.users as u")
@@ -69,6 +71,8 @@ fn queries() -> Vec<OperationNode> {
     ]
 }
 
+// -------------------- Schema Statements --------------------
+
 fn schema_statements() -> Vec<OperationNode> {
     let create = CreateTable::new("app.t")
         .column(
@@ -123,6 +127,8 @@ fn schema_statements() -> Vec<OperationNode> {
         AlterType::new("m").rename_value("a", "b").into(),
     ]
 }
+
+// -------------------- Nodes Without Builders --------------------
 
 fn nodes_without_builders() -> Vec<OperationNode> {
     let column = || OperationNode::from(Expr::from(col("c")));

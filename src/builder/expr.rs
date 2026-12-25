@@ -7,6 +7,8 @@ use super::{
 };
 use crate::node::*;
 
+// -------------------- Operator Methods --------------------
+
 /// Operators shared by every type that is a scalar or boolean expression. They
 /// are inherent methods, so no trait needs importing.
 macro_rules! operators {
@@ -234,6 +236,8 @@ macro_rules! aliasing {
     };
 }
 
+// -------------------- Expressions --------------------
+
 /// A scalar or boolean SQL expression.
 ///
 /// Comparisons take [`IntoValue`], so a bare string is a bound value and
@@ -249,6 +253,8 @@ macro_rules! aliasing {
 /// Raw nodes convert with `Expr::from(node)`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expr(pub(crate) OperationNode);
+
+// -------------------- Constructors --------------------
 
 /// A column reference. `"table.column"` and `"schema.table.column"` work.
 ///
@@ -334,32 +340,7 @@ pub fn cast(expression: impl Into<Expr>, data_type: ColumnDataType) -> Expr {
     )
 }
 
-impl TableNode {
-    /// `"table".*`, for `select` and `returning`.
-    ///
-    /// ```
-    /// use uniquery::builder::expr::table;
-    /// let star = table("users").all();
-    /// # let _ = star;
-    /// ```
-    pub fn all(self) -> Star {
-        Star(ReferenceNode {
-            column: ReferenceColumnNode::SelectAll(SelectAllNode),
-            table: Some(self),
-        })
-    }
-
-    /// `"table" AS "alias"`, for `from`, `using` and joins.
-    ///
-    /// ```
-    /// use uniquery::builder::expr::table;
-    /// let users = table("users").as_("u");
-    /// # let _ = users;
-    /// ```
-    pub fn as_(self, alias: impl Into<String>) -> Aliased {
-        Aliased::new(self.into(), alias)
-    }
-}
+// -------------------- Precedence and Grouping --------------------
 
 /// How tightly a node binds. Atoms bind tightest.
 fn precedence(node: &OperationNode) -> u8 {
@@ -550,6 +531,8 @@ pub(crate) fn negation(node: OperationNode) -> Expr {
     unary(Operator::Not, operand)
 }
 
+// -------------------- Free-standing Operators and Raw SQL --------------------
+
 /// `-expression`.
 pub fn neg(expression: impl Into<Expr>) -> Expr {
     let node = expression.into().0;
@@ -629,6 +612,35 @@ pub fn sql(text: &str, arguments: impl IntoValues) -> Expr {
         }
         .into(),
     )
+}
+
+// -------------------- Aliases, Star and Sort Keys --------------------
+
+impl TableNode {
+    /// `"table".*`, for `select` and `returning`.
+    ///
+    /// ```
+    /// use uniquery::builder::expr::table;
+    /// let star = table("users").all();
+    /// # let _ = star;
+    /// ```
+    pub fn all(self) -> Star {
+        Star(ReferenceNode {
+            column: ReferenceColumnNode::SelectAll(SelectAllNode),
+            table: Some(self),
+        })
+    }
+
+    /// `"table" AS "alias"`, for `from`, `using` and joins.
+    ///
+    /// ```
+    /// use uniquery::builder::expr::table;
+    /// let users = table("users").as_("u");
+    /// # let _ = users;
+    /// ```
+    pub fn as_(self, alias: impl Into<String>) -> Aliased {
+        Aliased::new(self.into(), alias)
+    }
 }
 
 /// An expression with a name. Usable in `select`, `returning` and, for tables
@@ -738,7 +750,11 @@ impl From<SortKey> for OperationNode {
 
 operators!([] Expr);
 
+// -------------------- Expr Methods --------------------
+
 impl Expr {
+    // ----- Windows
+
     /// Turns a function call into a window function call. On anything else
     /// the query does not compile.
     pub fn over(self, over: impl Into<OverNode>) -> Expr {
@@ -764,6 +780,8 @@ impl Expr {
             _ => Expr(table("").into()),
         }
     }
+
+    // ----- JSON
 
     /// `column->key` chain (PostgreSQL, SQLite 3.38+). Follow with `key`/`at`.
     pub fn json_get(self) -> JSONPathBuilder {
@@ -818,6 +836,8 @@ impl Expr {
         })
     }
 
+    // ----- Internal Conversions
+
     pub(crate) fn into_selection_node(self) -> SelectionNode {
         let selection = match self.0 {
             OperationNode::SelectionNode(node) => return node,
@@ -846,6 +866,8 @@ impl Expr {
         }
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<OperationNode> for Expr {
     fn from(node: OperationNode) -> Self {

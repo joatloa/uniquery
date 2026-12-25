@@ -4,6 +4,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Generic Functions --------------------
+
 /// Creates a SQL function call. Bare strings are column references; use `val()` for literals.
 ///
 /// ```
@@ -41,6 +43,8 @@ pub fn agg(name: impl Into<String>, args: impl IntoExprs) -> AggregateFunctionBu
         over: None,
     })
 }
+
+// -------------------- Aggregates --------------------
 
 /// Creates an `AVG` aggregate expression.
 ///
@@ -112,6 +116,11 @@ pub fn any(expr: impl crate::builder::convert::IntoExpr) -> Expr {
 pub fn json_agg(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("json_agg", expr)
 }
+
+// -------------------- JSON --------------------
+
+// -------------------- Window Functions --------------------
+
 /// Creates a `TO_JSON` function expression.
 pub fn to_json(expr: impl crate::builder::convert::IntoExpr) -> Expr {
     function("to_json", expr)

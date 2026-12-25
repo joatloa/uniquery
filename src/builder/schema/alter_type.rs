@@ -1,6 +1,8 @@
 use super::shared::{ident, immediate, schemable};
 use crate::node::{AddValueNode, AlterTypeNode, OperationNode, RenameValueNode};
 
+// -------------------- Alter Type --------------------
+
 /// Starts an `ALTER TYPE`. Choose exactly one change.
 #[must_use = "choose a change"]
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +23,8 @@ impl AlterType {
             },
         }
     }
+
+    // ----- Values
 
     /// Adds an enum value.
     pub fn add_value(mut self, value: impl Into<String>) -> AlterTypeStatement {
@@ -63,11 +67,7 @@ impl AlterType {
         AlterTypeStatement { node: self.node }
     }
 
-    /// Renames the type.
-    pub fn rename_to(mut self, name: impl Into<String>) -> AlterTypeStatement {
-        self.node.rename_to = Some(ident(name));
-        AlterTypeStatement { node: self.node }
-    }
+    // ----- Renaming and Moving
 
     /// Renames an enum value.
     pub fn rename_value(
@@ -82,12 +82,20 @@ impl AlterType {
         AlterTypeStatement { node: self.node }
     }
 
+    /// Renames the type.
+    pub fn rename_to(mut self, name: impl Into<String>) -> AlterTypeStatement {
+        self.node.rename_to = Some(ident(name));
+        AlterTypeStatement { node: self.node }
+    }
+
     /// Moves the type to another schema.
     pub fn set_schema(mut self, schema: impl Into<String>) -> AlterTypeStatement {
         self.node.set_schema = Some(ident(schema));
         AlterTypeStatement { node: self.node }
     }
 }
+
+// -------------------- Alter Type Statement --------------------
 
 /// A complete `ALTER TYPE` statement.
 #[derive(Debug, Clone, PartialEq)]

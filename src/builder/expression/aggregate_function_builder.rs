@@ -15,7 +15,7 @@ pub struct AggregateFunctionBuilder<O = ()> {
 }
 
 impl<O> AggregateFunctionBuilder<O> {
-    // ---------- Construction
+    // ----- Construction
 
     /// Creates a builder from the supplied node or required input.
     ///
@@ -30,7 +30,7 @@ impl<O> AggregateFunctionBuilder<O> {
         }
     }
 
-    // ---------- Selection and Modifiers
+    // ----- Selection and Modifiers
 
     /// Marks the aggregate expression as DISTINCT.
     ///
@@ -43,7 +43,7 @@ impl<O> AggregateFunctionBuilder<O> {
         self
     }
 
-    // ---------- Ordering and Grouping
+    // ----- Ordering and Grouping
 
     /// Appends ORDER BY expressions to the aggregate. Repeated calls append.
     pub fn order_by(mut self, items: impl IntoSortKeys) -> Self {
@@ -55,7 +55,7 @@ impl<O> AggregateFunctionBuilder<O> {
         self
     }
 
-    // ---------- Within Group Ordering
+    // ----- Within Group Ordering
 
     /// Appends expressions to `WITHIN GROUP (ORDER BY ...)`.
     pub fn within_group_order_by(mut self, items: impl IntoSortKeys) -> Self {
@@ -66,7 +66,7 @@ impl<O> AggregateFunctionBuilder<O> {
             .extend(items.into_sort_keys().into_iter().map(|key| key.0));
         self
     }
-    // ---------- Conditions
+    // ----- Conditions
 
     /// Sets the aggregate FILTER predicate. Repeated calls join with `AND`.
     ///
@@ -78,7 +78,7 @@ impl<O> AggregateFunctionBuilder<O> {
         add_where(&mut self.aggregate_function_node.filter, condition);
         self
     }
-    // ---------- Expression Modifiers
+    // ----- Window
 
     /// Sets the window specification for the aggregate.
     ///
@@ -90,9 +90,7 @@ impl<O> AggregateFunctionBuilder<O> {
         self.aggregate_function_node.over = Some(over.into());
         self
     }
-    // ---------- Utilities
-
-    // ---------- Operation Node Access
+    // ----- Build
 
     /// Consumes the builder and returns its operation node.
     ///

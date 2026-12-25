@@ -9,6 +9,8 @@ use uniquery::{
 
 use crate::run;
 
+// -------------------- Helpers --------------------
+
 fn shop() -> Connection {
     let database = Connection::open_in_memory().unwrap();
     database
@@ -44,8 +46,11 @@ fn ids(table: &str) -> Select {
     Select::from(table).select("id")
 }
 
+// -------------------- SELECT --------------------
+
 #[test]
 fn a_report_with_every_common_clause() {
+    // ----- Setup
     let spending = Select::from("orders")
         .select(("customer_id", sum("total").as_("spent")))
         .group_by("customer_id");
@@ -61,6 +66,7 @@ fn a_report_with_every_common_clause() {
         .limit(10)
         .offset(0);
 
+    // ----- Verify
     assert_eq!(
         pg(report.clone()),
         r#"WITH "spending" AS (SELECT "customer_id", sum("total") AS "spent" FROM "orders" GROUP BY "customer_id") SELECT "c"."name", "s"."spent", count(*) AS "orders" FROM "customers" AS "c" INNER JOIN "spending" AS "s" ON "s"."customer_id" = "c"."id" LEFT JOIN "orders" AS "o" ON "o"."customer_id" = "c"."id" WHERE "c"."active" = $1 GROUP BY "c"."name", "s"."spent" HAVING count(*) >= $2 ORDER BY "s"."spent" DESC LIMIT $3 OFFSET $4"#
@@ -89,6 +95,7 @@ fn parameters_are_numbered_in_reading_order() {
 
 #[test]
 fn recursive_and_set_queries() {
+    // ----- Recursive CTE
     let step = Select::from("n")
         .select(col("i").add(lit(1)))
         .where_(col("i").lt(lit(4)));
@@ -101,6 +108,7 @@ fn recursive_and_set_queries() {
         .with_recursive();
     assert_eq!(on(&shop(), numbers), ["1", "2", "3", "4"]);
 
+    // ----- Nested EXCEPT
     let nested = ids("customers").except(ids("orders").except(ids("customers")));
     assert_eq!(
         pg(nested.clone()),
@@ -108,6 +116,7 @@ fn recursive_and_set_queries() {
     );
     assert_eq!(on(&shop(), nested), ["1", "2", "3"]);
 
+    // ----- Mixed operators and a limited operand
     let mixed = ids("a").union(ids("b")).intersect(ids("c"));
     assert_eq!(
         pg(mixed),
@@ -122,6 +131,7 @@ fn recursive_and_set_queries() {
 
 #[test]
 fn joins_subqueries_locks_and_modifiers() {
+    // ----- Joins and row locks
     let latest = Select::from("orders").select("total").as_("latest");
     let query = Select::from(ids("customers").as_("c"))
         .select("c.id")
@@ -136,6 +146,8 @@ fn joins_subqueries_locks_and_modifiers() {
         pg(query),
         r#"SELECT DISTINCT "c"."id" FROM (SELECT "id" FROM "customers") AS "c" RIGHT JOIN "r" ON "r"."id" = "c"."id" FULL JOIN "f" ON "f"."id" = "c"."id" LEFT JOIN LATERAL (SELECT "total" FROM "orders") AS "latest" ON TRUE FOR NO KEY UPDATE OF "c" NOWAIT"#
     );
+
+    // ----- DISTINCT ON and FETCH
     assert_eq!(
         pg(Select::from("t")
             .select("a")
@@ -143,6 +155,8 @@ fn joins_subqueries_locks_and_modifiers() {
             .fetch_first(3)),
         r#"SELECT DISTINCT ON ("a") "a" FROM "t" FETCH NEXT $1 ROWS ONLY"#
     );
+
+    // ----- EXPLAIN
     assert_eq!(
         pg(Select::from("t")
             .select("a")
@@ -153,7 +167,30 @@ fn joins_subqueries_locks_and_modifiers() {
 }
 
 #[test]
+fn shared_locks_lateral_joins_and_materialization() {
+    assert_eq!(
+        pg(Select::from("t").select("a").for_share()),
+        r#"SELECT "a" FROM "t" FOR SHARE"#
+    );
+    assert_eq!(
+        pg(Select::from("t").select("a").for_key_share()),
+        r#"SELECT "a" FROM "t" FOR KEY SHARE"#
+    );
+    let query = Select::from("t")
+        .with("w", ids("u").not_materialized())
+        .select("a")
+        .inner_join_lateral(ids("v").as_("l"), lit(true));
+    assert_eq!(
+        pg(query),
+        r#"WITH "w" AS NOT MATERIALIZED (SELECT "id" FROM "u") SELECT "a" FROM "t" INNER JOIN LATERAL (SELECT "id" FROM "v") AS "l" ON TRUE"#
+    );
+}
+
+// -------------------- INSERT --------------------
+
+#[test]
 fn insert_and_upsert() {
+    // ----- Upsert with RETURNING
     let database = shop();
     let upsert = Insert::into("stock")
         .columns(("sku", "qty"))
@@ -167,18 +204,21 @@ fn insert_and_upsert() {
     );
     assert_eq!(on(&database, upsert), ["apple|7", "plum|7"]);
 
+    // ----- Ignore on conflict
     let ignored = Insert::into("stock")
         .or_ignore()
         .columns(("sku", "qty"))
         .values(("apple", 100));
     assert!(on(&database, ignored).is_empty());
 
+    // ----- Replace
     let replaced = Insert::into("stock")
         .replace()
         .columns(("sku", "qty"))
         .values(("pear", 9));
     on(&database, replaced);
 
+    // ----- Insert from a query
     let copied = Insert::into("stock").columns(("sku", "qty")).from_select(
         Select::from("customers")
             .select(("name", "id"))
@@ -196,6 +236,7 @@ fn insert_and_upsert() {
 
 #[test]
 fn mysql_and_postgres_insert_forms() {
+    // ----- ON DUPLICATE KEY
     let duplicate = Insert::into("t")
         .columns(("a", "b"))
         .values((1, default_value()))
@@ -204,6 +245,8 @@ fn mysql_and_postgres_insert_forms() {
         duplicate.compile::<MysqlDialect>().unwrap().sql,
         "INSERT INTO `t` (`a`, `b`) VALUES (?, DEFAULT) ON DUPLICATE KEY UPDATE `b` = ?"
     );
+
+    // ----- Named constraint
     let constraint = Insert::into("t")
         .values(val(1))
         .on_constraint("t_pkey")
@@ -212,10 +255,14 @@ fn mysql_and_postgres_insert_forms() {
         pg(constraint),
         r#"INSERT INTO "t" VALUES ($1) ON CONFLICT ON CONSTRAINT "t_pkey" DO NOTHING"#
     );
+
+    // ----- Default values
     assert_eq!(
         pg(Insert::into("t").default_values()),
         r#"INSERT INTO "t" DEFAULT VALUES"#
     );
+
+    // ----- Cast value
     let timestamp = cast(val("2026-01-02 03:04:05"), ColumnDataType::Timestamp);
     assert_eq!(
         pg(Insert::into("t").columns("at").values(timestamp)),
@@ -223,9 +270,13 @@ fn mysql_and_postgres_insert_forms() {
     );
 }
 
+// -------------------- UPDATE and DELETE --------------------
+
 #[test]
 fn update_and_delete() {
     let database = shop();
+
+    // ----- UPDATE with a joined table
     let update = Update::table("orders")
         .from("customers")
         .set("total", col("orders.total").mul(2))
@@ -238,12 +289,14 @@ fn update_and_delete() {
     );
     assert_eq!(on(&database, update), ["60"]);
 
+    // ----- DELETE with a subquery
     let inactive = ids("customers").where_(col("active").eq(false));
     let delete = Delete::from("orders")
         .where_(col("customer_id").in_(inactive))
         .returning("id");
     assert_eq!(on(&database, delete), ["4"]);
 
+    // ----- DELETE with USING
     let joined = Delete::from("a")
         .using("b")
         .where_(col("a.id").eq(col("b.id")))
@@ -254,6 +307,8 @@ fn update_and_delete() {
         "DELETE FROM `a` USING `b` WHERE `a`.`id` = `b`.`id` ORDER BY `a`.`id` LIMIT ?"
     );
 }
+
+// -------------------- MERGE --------------------
 
 #[test]
 fn merge() {
@@ -276,6 +331,8 @@ fn merge() {
     assert_eq!(compiled.parameters, [1, 2, 3].map(SqlValue::Int));
 }
 
+// -------------------- Templates --------------------
+
 #[test]
 fn a_template_is_reused_with_new_parameters() {
     let query = ids("customers").where_(col("id").gt(1));
@@ -290,6 +347,8 @@ fn a_template_is_reused_with_new_parameters() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<CompiledQueryTemplate>();
 }
+
+// -------------------- Errors --------------------
 
 #[test]
 fn names_are_quoted_and_never_dropped() {
@@ -375,6 +434,8 @@ fn features_an_engine_lacks_are_errors() {
 // Known gaps: each asserts what should happen and fails today.
 // Run them with `cargo test -- --ignored`.
 
+// -------------------- Known Gaps --------------------
+
 #[test]
 #[ignore = "known gap: SQLite has no DELETE ... USING"]
 fn gap_sqlite_delete_using() {
@@ -408,24 +469,4 @@ fn gap_offset_without_limit() {
 #[ignore = "known gap: MySQL has no DEFAULT VALUES"]
 fn gap_mysql_default_values() {
     assert!(fails::<MysqlDialect>(Insert::into("t").default_values()));
-}
-
-#[test]
-fn shared_locks_lateral_joins_and_materialization() {
-    assert_eq!(
-        pg(Select::from("t").select("a").for_share()),
-        r#"SELECT "a" FROM "t" FOR SHARE"#
-    );
-    assert_eq!(
-        pg(Select::from("t").select("a").for_key_share()),
-        r#"SELECT "a" FROM "t" FOR KEY SHARE"#
-    );
-    let query = Select::from("t")
-        .with("w", ids("u").not_materialized())
-        .select("a")
-        .inner_join_lateral(ids("v").as_("l"), lit(true));
-    assert_eq!(
-        pg(query),
-        r#"WITH "w" AS NOT MATERIALIZED (SELECT "id" FROM "u") SELECT "a" FROM "t" INNER JOIN LATERAL (SELECT "id" FROM "v") AS "l" ON TRUE"#
-    );
 }

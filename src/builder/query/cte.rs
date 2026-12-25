@@ -3,6 +3,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- CTE Bodies --------------------
+
 /// The body of a common table expression. Every statement builder converts into
 /// one, so `with(name, query)` takes the builder directly.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +20,12 @@ impl Cte {
             materialized: None,
         }
     }
+
+    /// Adds the `MATERIALIZED` or `NOT MATERIALIZED` hint.
+    pub(crate) fn with_materialized(mut self, materialized: bool) -> Self {
+        self.materialized = Some(materialized);
+        self
+    }
 }
 
 /// Raw SQL or any other expression as a CTE body.
@@ -26,6 +34,8 @@ impl From<Expr> for Cte {
         Self::new(expr.into())
     }
 }
+
+// -------------------- CTE Names --------------------
 
 /// A CTE name: `"recent"`, or `("recent", ["id", "total"])` to name its columns.
 pub trait IntoCteName {
@@ -64,6 +74,8 @@ impl<S: IntoCteName, C: AsRef<str>, const N: usize> IntoCteName for (S, [C; N]) 
         name
     }
 }
+
+// -------------------- Helpers --------------------
 
 pub(crate) fn push_cte(with: &mut Option<WithNode>, name: impl IntoCteName, cte: Cte) {
     let expression = match cte.query {

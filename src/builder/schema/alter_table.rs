@@ -7,6 +7,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Alter Table --------------------
+
 /// `ALTER TABLE`. Changes are emitted in the order they are added.
 ///
 /// ```
@@ -46,6 +48,8 @@ fn index(name: impl Into<String>, columns: impl IntoExprs, unique: bool) -> AddI
 }
 
 impl AlterTable {
+    // ----- Construction
+
     pub fn new(name: impl AsRef<str>) -> Self {
         Self {
             node: AlterTableNode {
@@ -66,6 +70,8 @@ impl AlterTable {
         self
     }
 
+    // ----- Table
+
     pub fn rename_to(mut self, name: impl AsRef<str>) -> Self {
         self.node.rename_to = Some(table(name));
         self
@@ -75,6 +81,8 @@ impl AlterTable {
         self.node.set_schema = Some(ident(schema));
         self
     }
+
+    // ----- Columns
 
     pub fn add_column(self, column: Column) -> Self {
         self.push(AlterTableColumnAlterationNode::AddColumn(AddColumnNode {
@@ -134,6 +142,8 @@ impl AlterTable {
         ))
     }
 
+    // ----- Constraints
+
     pub fn add_constraint(self, constraint: Constraint) -> Self {
         self.push(AlterTableColumnAlterationNode::AddConstraint(
             AddConstraintNode {
@@ -156,6 +166,8 @@ impl AlterTable {
         self
     }
 
+    // ----- Indexes
+
     /// `ADD INDEX` (MySQL).
     pub fn add_index(self, name: impl Into<String>, columns: impl IntoExprs) -> Self {
         self.push(AlterTableColumnAlterationNode::AddIndex(index(
@@ -176,6 +188,8 @@ impl AlterTable {
         self.push(AlterTableColumnAlterationNode::DropIndex(node))
     }
 
+    // ----- Build
+
     pub fn build(self) -> AlterTableNode {
         self.node
     }
@@ -186,6 +200,8 @@ impl From<AlterTable> for OperationNode {
         builder.node.into()
     }
 }
+
+// -------------------- Alter Column --------------------
 
 /// The changes to one column, inside `AlterTable::alter_column`.
 #[derive(Debug, Clone, PartialEq)]
@@ -229,6 +245,8 @@ impl AlterColumn {
         self
     }
 }
+
+// -------------------- Drop Constraint --------------------
 
 /// A constraint to drop. A plain name converts into one.
 #[derive(Debug, Clone, PartialEq)]

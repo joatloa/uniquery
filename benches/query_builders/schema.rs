@@ -3,17 +3,18 @@
 //! Schema statements carry no bound values: both libraries write literals.
 
 use criterion::Criterion;
-use sea_query::extension::postgres::Type;
 use sea_query::{
     ColumnDef, ConditionalStatement, Expr, ExprTrait, ForeignKey, ForeignKeyAction, Func, Index,
-    PostgresQueryBuilder, Table, Value,
+    PostgresQueryBuilder, Table, Value, extension::postgres::Type,
 };
-use uniquery::builder::{
-    AlterTable, AlterType, Column, Constraint, CreateIndex, CreateSchema, CreateTable, CreateType,
-    CreateView, DropIndex, DropSchema, DropTable, DropType, DropView, Reference,
-    RefreshMaterializedView, Select, col, count, function, sum,
+use uniquery::{
+    builder::{
+        AlterTable, AlterType, Column, Constraint, CreateIndex, CreateSchema, CreateTable,
+        CreateType, CreateView, DropIndex, DropSchema, DropTable, DropType, DropView, Reference,
+        RefreshMaterializedView, Select, col, count, function, sum,
+    },
+    node::{ColumnDataType, OnModifyForeignAction, OperationNode},
 };
-use uniquery::node::{ColumnDataType, OnModifyForeignAction, OperationNode};
 
 use crate::support::{compare, uniquery_only};
 

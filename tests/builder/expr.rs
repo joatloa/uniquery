@@ -2,6 +2,8 @@
 
 use uniquery::{builder::*, node::*};
 
+// -------------------- Helpers --------------------
+
 /// Unwraps one node variant, failing with the node that was found instead.
 macro_rules! node {
     ($value:expr, $variant:ident) => {
@@ -43,9 +45,13 @@ fn assert_value(node: &OperationNode, value: SqlValue, inline: bool) {
     assert_eq!(found.immediate == Some(true), inline);
 }
 
+// -------------------- Conditions --------------------
+
 #[test]
 fn a_search_condition_keeps_its_grouping() {
     // (price * qty >= 100 AND name LIKE 'a%') with an OR group and a negation.
+
+    // ----- Setup
     let condition = col("o.price")
         .mul(col("o.qty"))
         .gte(100)
@@ -53,6 +59,7 @@ fn a_search_condition_keeps_its_grouping() {
         .and(col("o.tag").eq("new").or(col("o.tag").is_null()))
         .and(col("o.archived").eq(lit(true)).not());
 
+    // ----- Verify
     let root = tree(condition);
     let and = node!(&root, AndNode);
     let negation = node!(&*and.right, UnaryOperationNode);
@@ -91,6 +98,7 @@ fn a_search_condition_keeps_its_grouping() {
 
 #[test]
 fn ranges_lists_and_subqueries() {
+    // ----- BETWEEN
     let between = tree(col("a").between(1, col("b").add(2)));
     let (_, operator, bounds) = binary(&between);
     assert_eq!(operator, Operator::Between);
@@ -98,6 +106,7 @@ fn ranges_lists_and_subqueries() {
     assert_value(&bounds.left, SqlValue::Int(1), false);
     assert_eq!(binary(&bounds.right).1, Operator::Add);
 
+    // ----- IN lists
     let list = tree(col("a").not_in([1, 2, 3]));
     let (_, operator, values) = binary(&list);
     assert_eq!(operator, Operator::NotIn);
@@ -110,6 +119,7 @@ fn ranges_lists_and_subqueries() {
         true,
     );
 
+    // ----- EXISTS
     let found = tree(exists(Select::from("t").select("id")));
     let unary = node!(&found, UnaryOperationNode);
     assert_eq!(
@@ -119,14 +129,18 @@ fn ranges_lists_and_subqueries() {
     let parens = node!(&*unary.operand, ParensNode);
     node!(&*parens.node, SelectQueryNode);
 
+    // ----- Tuples
     let pair = tree(tuple((col("a"), col("b"))).eq(tuple((1, "x"))));
     let (left, _, right) = binary(&pair);
     assert_eq!(node!(left, TupleNode).values.len(), 2);
     assert_eq!(node!(right, TupleNode).values.len(), 2);
 }
 
+// -------------------- CASE, CAST and Raw SQL --------------------
+
 #[test]
 fn case_cast_and_raw_sql() {
+    // ----- Searched CASE
     let grade = tree(
         case()
             .when(col("score").gte(90))
@@ -148,10 +162,12 @@ fn case_cast_and_raw_sql() {
     );
     assert!(grade.else_result.is_some());
 
+    // ----- Simple CASE
     let simple = tree(case_of(col("kind")).when(lit(1)).then("one").end());
     let simple = node!(&simple, CaseNode);
     assert_column(simple.value.as_deref().unwrap(), None, "kind");
 
+    // ----- CAST
     let cast_node = tree(cast(col("price"), ColumnDataType::Integer));
     let cast_node = node!(&cast_node, CastNode);
     assert_column(&cast_node.expression, None, "price");
@@ -160,6 +176,7 @@ fn case_cast_and_raw_sql() {
         ColumnDataType::Integer
     );
 
+    // ----- Raw SQL
     let raw = tree(sql("coalesce({}, {})", (col("nick"), "anon")));
     let raw = node!(&raw, RawNode);
     assert_eq!(raw.sql_fragments, ["coalesce(", ", ", ")"]);
@@ -167,13 +184,17 @@ fn case_cast_and_raw_sql() {
     assert_value(&raw.parameters[1], SqlValue::Text("anon".into()), false);
 }
 
+// -------------------- Functions and Windows --------------------
+
 #[test]
 fn functions_aggregates_and_windows() {
+    // ----- Plain function
     let call = tree(coalesce((col("a"), col("b"), lit(0))));
     let call = node!(&call, FunctionNode);
     assert_eq!(call.func, "coalesce");
     assert_eq!(call.arguments.len(), 3);
 
+    // ----- Aggregate modifiers
     let aggregate = agg("string_agg", (col("name"), lit(",")))
         .distinct()
         .order_by(col("name").desc())
@@ -190,6 +211,7 @@ fn functions_aggregates_and_windows() {
         .build();
     assert_eq!(median.within_group.unwrap().items.len(), 1);
 
+    // ----- Window frame
     let running = sum("qty")
         .over(
             window()
@@ -206,10 +228,13 @@ fn functions_aggregates_and_windows() {
     assert_eq!(frame.start, FrameBound::Preceding(2));
     assert_eq!(frame.end, FrameBound::CurrentRow);
 
+    // ----- over() on a plain call
     // `over` turns a plain call into a window call.
     let lag = tree(function("lag", col("qty")).over(window().order_by("id")));
     assert!(node!(&lag, AggregateFunctionNode).over.is_some());
 }
+
+// -------------------- Names and Sort Keys --------------------
 
 #[test]
 fn names_aliases_and_sort_keys() {
@@ -257,8 +282,11 @@ fn names_aliases_and_sort_keys() {
     assert!(items[2].direction.is_none() && items[2].nulls.is_none());
 }
 
+// -------------------- JSON --------------------
+
 #[test]
 fn json_traversals() {
+    // ----- Operator chain
     let chain = tree(col("data").json_get_text().key("tags").at(0));
     let chain = node!(&chain, JSONReferenceNode);
     match &chain.traversal {
@@ -269,6 +297,7 @@ fn json_traversals() {
         other => panic!("expected an operator chain, found {other:?}"),
     }
 
+    // ----- JSON path
     let path = tree(col("data").json_extract().key("tags").at(0));
     let path = node!(&path, JSONReferenceNode);
     match &path.traversal {

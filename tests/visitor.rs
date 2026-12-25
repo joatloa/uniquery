@@ -13,6 +13,8 @@ use uniquery::{
     },
 };
 
+// -------------------- Recording Visitor --------------------
+
 /// Records the kind of every node visited, and counts two of them.
 #[derive(Default)]
 struct Recorder {
@@ -142,6 +144,8 @@ record! {
     visit_rename_value: RenameValueNode,
 }
 
+// -------------------- Coverage --------------------
+
 fn walk(recorder: &mut Recorder, tree: &OperationNode) {
     assert_eq!(walk_node_at(recorder, tree), VisitControl::Continue);
 }
@@ -181,6 +185,8 @@ fn no_identifier_or_value_is_skipped() {
         assert_eq!(recorder.values, held("ValueNode { value: "), "{debug}");
     }
 }
+
+// -------------------- Traversal Control --------------------
 
 /// Logs a few node kinds, and answers one of them with a chosen control.
 struct Steered {

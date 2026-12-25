@@ -15,6 +15,8 @@ fn columns(columns: impl IntoExprs) -> Vec<ColumnNode> {
         .collect()
 }
 
+// -------------------- References --------------------
+
 /// The target of a foreign key.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
@@ -50,6 +52,8 @@ impl From<Reference> for ReferencesNode {
     }
 }
 
+// -------------------- Constraints --------------------
+
 /// A table constraint, for `CreateTable` and `AlterTable`.
 ///
 /// ```
@@ -67,6 +71,8 @@ pub struct Constraint {
 }
 
 impl Constraint {
+    // ----- Construction
+
     pub fn primary_key(target: impl IntoExprs) -> Self {
         Self {
             node: ConstraintNode::PrimaryKey(PrimaryKeyConstraintNode {
@@ -113,6 +119,8 @@ impl Constraint {
         }
     }
 
+    // ----- Options
+
     pub fn name(mut self, name: impl Into<String>) -> Self {
         *self.name_slot() = Some(ident(name));
         self
@@ -145,6 +153,8 @@ impl Constraint {
         }
         self
     }
+
+    // ----- Internal
 
     fn name_slot(&mut self) -> &mut Option<IdentifierNode> {
         match &mut self.node {
