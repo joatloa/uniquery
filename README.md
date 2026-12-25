@@ -176,12 +176,20 @@ For the complete API, see the Rust documentation, including the builder, express
 
 ## Performance and benchmarks
 
-Criterion benchmarks compare query construction and SQL generation against SeaQuery for SELECT, INSERT, UPDATE, and DELETE using the MySQL dialect. They measure construction and compilation only, not database execution. Results depend on the machine and benchmark environment.
+Criterion benchmarks compare Uniquery with SeaQuery 1.0 on PostgreSQL, using one complex example per statement. Twelve are compared: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`, `DROP INDEX`, `CREATE TYPE`, `ALTER TYPE` and `DROP TYPE`. `MERGE`, `CREATE VIEW`, `DROP VIEW`, `REFRESH MATERIALIZED VIEW`, `CREATE SCHEMA` and `DROP SCHEMA` are measured for Uniquery only, because SeaQuery has no builders for them. Each statement is measured twice: `build` (constructing the statement) and `build_and_compile` (constructing it and producing SQL). Nothing is executed against a database, and results depend on the machine.
+
+Before measuring, each pair is checked to produce the same bound values and the same SQL, ignoring letter case, identifier quotes, parentheses, spacing and the order of a column's `DEFAULT` and `NOT NULL`. One difference in work remains: Uniquery parses dotted names such as `"u.id"` at run time, while SeaQuery is given `("u", "id")`.
 
 Run the benchmarks with:
 
 ```bash
 cargo bench --bench query_builders
+```
+
+To run the same-work check without timing anything:
+
+```bash
+cargo bench --bench query_builders -- --test
 ```
 
 ## Example

@@ -33,7 +33,7 @@ serde_json = { version = "1", optional = true }
 [dev-dependencies]
 criterion = "0.5.1"
 rusqlite = { version = "0.32", features = ["bundled"] }
-sea-query = { version = "0.32.7", features = ["backend-mysql"] }
+sea-query = { version = "1.0", default-features = false, features = ["derive", "backend-postgres"] }
 
 [[test]]
 name = "builder"
