@@ -1,9 +1,13 @@
-use super::cte::{Cte, IntoCteName, empty_with, push_cte};
+use super::{
+    cte::{Cte, IntoCteName, empty_with, push_cte},
+    join::Join,
+};
 use crate::{
     builder::{
         convert::*,
         expr::{Expr, add_where, and_into},
     },
+    compiler::{CompileError, CompiledQuery, SqlCompiler},
     node::*,
 };
 
@@ -76,7 +80,7 @@ impl Select {
     pub fn from(tables: impl IntoTables) -> Self {
         let mut select = Self::new();
         select.node.from = Some(FromNode {
-            froms: tables.into_tables().into_iter().map(Into::into).collect(),
+            froms: tables.into_tables(),
         });
         select
     }
@@ -89,13 +93,11 @@ impl Select {
     /// let everything = Select::from("a").select(all());
     /// # let _ = (query, everything);
     /// ```
-    pub fn select(mut self, selections: impl IntoColumns) -> Self {
-        self.node.selections.get_or_insert_with(Vec::new).extend(
-            selections
-                .into_columns()
-                .into_iter()
-                .map(Expr::into_selection),
-        );
+    pub fn select(mut self, selections: impl IntoSelections) -> Self {
+        self.node
+            .selections
+            .get_or_insert_with(Vec::new)
+            .extend(selections.into_selections());
         self
     }
 
@@ -107,11 +109,15 @@ impl Select {
     /// # let _ = query;
     /// ```
     pub fn distinct(mut self) -> Self {
-        self.node.front_modifiers = Some(vec![SelectModifierNode {
-            modifier: Some(SelectModifier::Distinct),
-            raw_modifier: None,
-            of: None,
-        }]);
+        let modifiers = self.node.front_modifiers.get_or_insert_with(Vec::new);
+        let distinct = Some(SelectModifier::Distinct);
+        if !modifiers.iter().any(|m| m.modifier == distinct) {
+            modifiers.push(SelectModifierNode {
+                modifier: distinct,
+                raw_modifier: None,
+                of: None,
+            });
+        }
         self
     }
 
@@ -122,10 +128,10 @@ impl Select {
     /// let query = Select::from("a").select("id").distinct_on("team");
     /// # let _ = query;
     /// ```
-    pub fn distinct_on(mut self, expressions: impl IntoColumns) -> Self {
+    pub fn distinct_on(mut self, expressions: impl IntoExprs) -> Self {
         self.node.distinct_on = Some(
             expressions
-                .into_columns()
+                .into_exprs()
                 .into_iter()
                 .map(Into::into)
                 .collect(),
@@ -140,14 +146,14 @@ impl Select {
     /// let query = Select::from("a").select("team").group_by("team");
     /// # let _ = query;
     /// ```
-    pub fn group_by(mut self, expressions: impl IntoColumns) -> Self {
+    pub fn group_by(mut self, expressions: impl IntoExprs) -> Self {
         self.node
             .group_by
             .get_or_insert_with(|| GroupByNode { items: Vec::new() })
             .items
             .extend(
                 expressions
-                    .into_columns()
+                    .into_exprs()
                     .into_iter()
                     .map(|e| GroupByItemNode {
                         group_by: Box::new(e.into()),
@@ -163,10 +169,10 @@ impl Select {
     /// let query = Select::from("a").select("team").group_by("team").having(col("team").ne("x"));
     /// # let _ = query;
     /// ```
-    pub fn having(mut self, condition: Expr) -> Self {
+    pub fn having(mut self, condition: impl Into<Expr>) -> Self {
         let existing = self.node.having.take().map(|node| *node.having);
         self.node.having = Some(HavingNode {
-            having: Box::new(and_into(existing, condition)),
+            having: Box::new(and_into(existing, condition.into())),
         });
         self
     }
@@ -186,13 +192,9 @@ impl Select {
         self
     }
 
-    fn fetch(mut self, rows: impl IntoValue, modifier: FetchModifier) -> Self {
-        let row_count = match rows.into_value().0 {
-            OperationNode::ValueNode(value) => value,
-            _ => panic!("FETCH row count must be a value"),
-        };
+    fn fetch(mut self, rows: u32, modifier: FetchModifier) -> Self {
         self.node.fetch = Some(FetchNode {
-            row_count,
+            row_count: ValueNode::from(SqlValue::Int(rows.into())),
             modifier,
         });
         self
@@ -206,7 +208,7 @@ impl Select {
     /// let query = Select::from("a").select("id").fetch_first(10);
     /// # let _ = query;
     /// ```
-    pub fn fetch_first(self, rows: impl IntoValue) -> Self {
+    pub fn fetch_first(self, rows: u32) -> Self {
         self.fetch(rows, FetchModifier::Only)
     }
 
@@ -218,7 +220,7 @@ impl Select {
     /// let query = Select::from("a").select("id").order_by("score").fetch_first_with_ties(3);
     /// # let _ = query;
     /// ```
-    pub fn fetch_first_with_ties(self, rows: impl IntoValue) -> Self {
+    pub fn fetch_first_with_ties(self, rows: u32) -> Self {
         self.fetch(rows, FetchModifier::WithTies)
     }
 
@@ -319,6 +321,59 @@ impl Select {
     /// let query = Select::from("a").select("id").for_update().skip_locked();
     /// # let _ = query;
     /// ```
+    pub fn for_no_key_update(self) -> Self {
+        self.lock(SelectModifier::ForNoKeyUpdate)
+    }
+
+    pub fn for_key_share(self) -> Self {
+        self.lock(SelectModifier::ForKeyShare)
+    }
+
+    /// `OF <tables>` on the latest `FOR ...` lock. Without a lock the query
+    /// does not compile.
+    pub fn lock_of(mut self, tables: impl IntoTables) -> Self {
+        let tables = tables.into_tables();
+        let modifiers = self.node.end_modifiers.get_or_insert_with(Vec::new);
+        let lock = modifiers.iter_mut().rev().find(|m| {
+            matches!(
+                m.modifier,
+                Some(
+                    SelectModifier::ForUpdate
+                        | SelectModifier::ForNoKeyUpdate
+                        | SelectModifier::ForShare
+                        | SelectModifier::ForKeyShare
+                )
+            )
+        });
+        match lock {
+            Some(lock) => lock.of.get_or_insert_with(Vec::new).extend(tables),
+            // An empty name, which `compile_query` rejects.
+            None => modifiers.push(SelectModifierNode {
+                modifier: None,
+                raw_modifier: Some(Box::new(crate::builder::expr::table("").into())),
+                of: None,
+            }),
+        }
+        self
+    }
+
+    /// Raw SQL between `SELECT` and the selections. Never pass user input.
+    pub fn front_modifier(mut self, sql: impl Into<String>) -> Self {
+        let raw = RawNode {
+            sql_fragments: vec![sql.into()],
+            parameters: Vec::new(),
+        };
+        self.node
+            .front_modifiers
+            .get_or_insert_with(Vec::new)
+            .push(SelectModifierNode {
+                modifier: None,
+                raw_modifier: Some(Box::new(raw.into())),
+                of: None,
+            });
+        self
+    }
+
     pub fn skip_locked(self) -> Self {
         self.lock(SelectModifier::SkipLocked)
     }
@@ -357,18 +412,6 @@ impl Select {
         self
     }
 
-    /// `(SELECT ...) AS alias`, for a selection, `from` or a join.
-    ///
-    /// ```
-    /// use uniquery::builder::Select;
-    /// let inner = Select::from("a").select("id").as_("t");
-    /// let query = Select::from(inner).select("t.id");
-    /// # let _ = query;
-    /// ```
-    pub fn as_(self, alias: impl Into<String>) -> Expr {
-        self.into_value().as_(alias)
-    }
-
     fn subquery(self) -> Expr {
         Expr::from(OperationNode::from(ParensNode {
             node: Box::new(self.into()),
@@ -376,18 +419,22 @@ impl Select {
     }
 }
 
-impl IntoColumn for Select {
-    fn into_column(self) -> Expr {
-        self.subquery()
+impl From<Select> for Expr {
+    fn from(select: Select) -> Self {
+        select.subquery()
     }
 }
+
+aliasing!([] Select);
+expression!([] Select);
+
 impl IntoValue for Select {
     fn into_value(self) -> Expr {
         self.subquery()
     }
 }
 impl IntoTable for Select {
-    fn into_table(self) -> Expr {
-        self.subquery()
+    fn into_table(self) -> OperationNode {
+        self.subquery().into()
     }
 }

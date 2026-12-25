@@ -1,11 +1,16 @@
-use super::shared::ident;
+use super::{column::Column, constraint::Constraint, shared::ident};
 use crate::{
-    builder::expr::table,
-    node::{
-        ColumnDataType, ColumnDefinitionNode, ColumnNode, CreateTableNode, DataTypeNode,
-        OnCommitAction, OperationNode,
-    },
+    builder::{convert::IntoExprs, expr::table, query::Select},
+    node::{AddIndexNode, CreateTableNode, OnCommitAction, OperationNode, RawNode},
 };
+
+fn raw(sql: impl Into<String>) -> OperationNode {
+    RawNode {
+        sql_fragments: vec![sql.into()],
+        parameters: Vec::new(),
+    }
+    .into()
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateTable {
@@ -31,28 +36,76 @@ impl CreateTable {
         }
     }
 
-    /// Adds a column with a known SQL data type.
-    pub fn add_column(mut self, name: impl Into<String>, data_type: ColumnDataType) -> Self {
-        self.node.columns.push(ColumnDefinitionNode {
-            column: ColumnNode {
-                column: ident(name),
-            },
-            data_type: Box::new(DataTypeNode { data_type }.into()),
-            references: None,
-            primary_key: None,
-            auto_increment: None,
-            unique: None,
-            not_null: None,
-            default_to: None,
-            check: None,
-            generated: None,
-            unsigned: None,
-            front_modifiers: None,
-            end_modifiers: None,
-            nulls_not_distinct: None,
-            identity: None,
-            if_not_exists: None,
-        });
+    pub fn column(mut self, column: Column) -> Self {
+        self.node.columns.push(column.into());
+        self
+    }
+
+    /// A table constraint: composite keys, checks, foreign keys.
+    pub fn constraint(mut self, constraint: Constraint) -> Self {
+        self.node
+            .constraints
+            .get_or_insert_with(Vec::new)
+            .push(constraint.into());
+        self
+    }
+
+    fn push_index(
+        mut self,
+        name: impl Into<String>,
+        columns: impl IntoExprs,
+        unique: bool,
+    ) -> Self {
+        self.node
+            .indexes
+            .get_or_insert_with(Vec::new)
+            .push(AddIndexNode {
+                name: ident(name),
+                columns: Some(
+                    columns
+                        .into_exprs()
+                        .into_iter()
+                        .map(|expr| expr.into_column_name().into())
+                        .collect(),
+                ),
+                unique: unique.then_some(true),
+                using: None,
+                if_not_exists: None,
+            });
+        self
+    }
+
+    /// An inline `INDEX` (MySQL).
+    pub fn index(self, name: impl Into<String>, columns: impl IntoExprs) -> Self {
+        self.push_index(name, columns, false)
+    }
+
+    /// An inline `UNIQUE INDEX` (MySQL).
+    pub fn unique_index(self, name: impl Into<String>, columns: impl IntoExprs) -> Self {
+        self.push_index(name, columns, true)
+    }
+
+    /// `CREATE TABLE ... AS SELECT`.
+    pub fn as_select(mut self, query: Select) -> Self {
+        self.node.select_query = Some(Box::new(query.into()));
+        self
+    }
+
+    /// Raw SQL before `TABLE`, e.g. `UNLOGGED`. Never pass user input.
+    pub fn front_modifier(mut self, sql: impl Into<String>) -> Self {
+        self.node
+            .front_modifiers
+            .get_or_insert_with(Vec::new)
+            .push(raw(sql));
+        self
+    }
+
+    /// Raw SQL at the end, e.g. `WITHOUT ROWID`. Never pass user input.
+    pub fn modifier(mut self, sql: impl Into<String>) -> Self {
+        self.node
+            .end_modifiers
+            .get_or_insert_with(Vec::new)
+            .push(raw(sql));
         self
     }
 
@@ -85,3 +138,5 @@ impl From<CreateTable> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(CreateTable, crate::node::CreateTableNode);

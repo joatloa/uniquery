@@ -1,7 +1,10 @@
 use std::marker::PhantomData;
 
 use crate::{
-    builder::{convert::IntoColumns, expr::Expr},
+    builder::{
+        convert::IntoSortKeys,
+        expr::{Expr, add_where},
+    },
     node::*,
 };
 
@@ -27,24 +30,6 @@ impl<O> AggregateFunctionBuilder<O> {
         }
     }
 
-    // ---------- Expression Modifiers
-
-    /// Assigns an alias to the expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = builder.as_("total");
-    /// ```
-    pub fn as_<A: Into<String>>(self, alias: A) -> Expr {
-        Expr(
-            AliasNode {
-                node: Box::new(self.aggregate_function_node.into()),
-                alias: Box::new(IdentifierNode { name: alias.into() }.into()),
-            }
-            .into(),
-        )
-    }
-
     // ---------- Selection and Modifiers
 
     /// Marks the aggregate expression as DISTINCT.
@@ -61,48 +46,36 @@ impl<O> AggregateFunctionBuilder<O> {
     // ---------- Ordering and Grouping
 
     /// Appends ORDER BY expressions to the aggregate. Repeated calls append.
-    pub fn order_by(mut self, items: impl IntoColumns) -> Self {
+    pub fn order_by(mut self, items: impl IntoSortKeys) -> Self {
         self.aggregate_function_node
             .order_by
             .get_or_insert_with(|| OrderByNode { items: Vec::new() })
             .items
-            .extend(
-                items
-                    .into_columns()
-                    .into_iter()
-                    .map(Expr::into_order_by_item),
-            );
+            .extend(items.into_sort_keys().into_iter().map(|key| key.0));
         self
     }
 
     // ---------- Within Group Ordering
 
     /// Appends expressions to `WITHIN GROUP (ORDER BY ...)`.
-    pub fn within_group_order_by(mut self, items: impl IntoColumns) -> Self {
+    pub fn within_group_order_by(mut self, items: impl IntoSortKeys) -> Self {
         self.aggregate_function_node
             .within_group
             .get_or_insert_with(|| OrderByNode { items: Vec::new() })
             .items
-            .extend(
-                items
-                    .into_columns()
-                    .into_iter()
-                    .map(Expr::into_order_by_item),
-            );
+            .extend(items.into_sort_keys().into_iter().map(|key| key.0));
         self
     }
     // ---------- Conditions
 
-    /// Sets the aggregate FILTER predicate.
+    /// Sets the aggregate FILTER predicate. Repeated calls join with `AND`.
     ///
     /// # Example
     /// ```rust,ignore
-    /// let configured = builder.filter_where(/* arguments */);
+    /// let configured = builder.filter(/* arguments */);
     /// ```
-    pub fn filter_where(mut self, filter: impl Into<OperationNode>) -> Self {
-        self.aggregate_function_node.filter = Some(WhereNode {
-            filter: Box::new(filter.into()),
-        });
+    pub fn filter(mut self, condition: impl Into<Expr>) -> Self {
+        add_where(&mut self.aggregate_function_node.filter, condition);
         self
     }
     // ---------- Expression Modifiers
@@ -143,11 +116,9 @@ impl<O> From<AggregateFunctionBuilder<O>> for Expr {
     }
 }
 
-impl<O> crate::builder::convert::IntoColumn for AggregateFunctionBuilder<O> {
-    fn into_column(self) -> Expr {
-        self.into()
-    }
-}
+aliasing!([O] AggregateFunctionBuilder<O>);
+expression!([O] AggregateFunctionBuilder<O>);
+
 impl<O> crate::builder::convert::IntoValue for AggregateFunctionBuilder<O> {
     fn into_value(self) -> Expr {
         self.into()

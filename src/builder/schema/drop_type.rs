@@ -52,3 +52,5 @@ impl From<DropType> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(DropType, crate::node::DropTypeNode);

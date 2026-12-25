@@ -1,8 +1,10 @@
-//! Visitor traversal and control-flow behavior.
+//! What the visitor reaches, in which order, and how it can be steered.
 
 mod common;
 
-use common::{test_col, test_identifier, test_raw, test_reference, test_value};
+use std::collections::BTreeSet;
+
+use common::corpus;
 use uniquery::{
     builder::*,
     node::{
@@ -11,399 +13,225 @@ use uniquery::{
     },
 };
 
-use crate::common::test_table;
+/// Records the kind of every node visited, and counts two of them.
+#[derive(Default)]
+struct Recorder {
+    seen: BTreeSet<&'static str>,
+    identifiers: usize,
+    values: usize,
+}
 
-// -------------------- Recursive Traversal --------------------
+macro_rules! record {
+    ($($method:ident: $node:ident,)+) => {
+        /// Every node kind the visitor knows.
+        const KINDS: &[&str] = &[$(stringify!($node)),+];
+
+        impl OperationNodeVisitor for Recorder {
+            $(
+                fn $method(&mut self, _node: &$node) -> VisitControl {
+                    self.seen.insert(stringify!($node));
+                    self.identifiers += usize::from(stringify!($node) == "IdentifierNode");
+                    self.values += usize::from(stringify!($node) == "ValueNode");
+                    VisitControl::Continue
+                }
+            )+
+        }
+    };
+}
+
+record! {
+    visit_identifier: IdentifierNode,
+    visit_schemable_identifier: SchemableIdentifierNode,
+    visit_raw: RawNode,
+    visit_reference: ReferenceNode,
+    visit_column: ColumnNode,
+    visit_table: TableNode,
+    visit_alias: AliasNode,
+    visit_select_all: SelectAllNode,
+    visit_value: ValueNode,
+    visit_value_list: ValueListNode,
+    visit_primitive_value_list: PrimitiveValueListNode,
+    visit_list: ListNode,
+    visit_default_value: DefaultValueNode,
+    visit_default_insert_value: DefaultInsertValueNode,
+    visit_and: AndNode,
+    visit_or: OrNode,
+    visit_parens: ParensNode,
+    visit_operator: OperatorNode,
+    visit_binary_operation: BinaryOperationNode,
+    visit_unary_operation: UnaryOperationNode,
+    visit_function: FunctionNode,
+    visit_aggregate_function: AggregateFunctionNode,
+    visit_over: OverNode,
+    visit_partition_by: PartitionByNode,
+    visit_partition_by_item: PartitionByItemNode,
+    visit_case: CaseNode,
+    visit_when: WhenNode,
+    visit_cast: CastNode,
+    visit_collate: CollateNode,
+    visit_tuple: TupleNode,
+    visit_json_reference: JSONReferenceNode,
+    visit_json_path: JSONPathNode,
+    visit_json_path_leg: JSONPathLegNode,
+    visit_json_operator_chain: JSONOperatorChainNode,
+    visit_select_query: SelectQueryNode,
+    visit_insert_query: InsertQueryNode,
+    visit_update_query: UpdateQueryNode,
+    visit_delete_query: DeleteQueryNode,
+    visit_merge_query: MergeQueryNode,
+    visit_selection: SelectionNode,
+    visit_from: FromNode,
+    visit_join: JoinNode,
+    visit_on: OnNode,
+    visit_using: UsingNode,
+    visit_where: WhereNode,
+    visit_having: HavingNode,
+    visit_group_by: GroupByNode,
+    visit_group_by_item: GroupByItemNode,
+    visit_order_by: OrderByNode,
+    visit_order_by_item: OrderByItemNode,
+    visit_limit: LimitNode,
+    visit_offset: OffsetNode,
+    visit_returning: ReturningNode,
+    visit_output: OutputNode,
+    visit_with: WithNode,
+    visit_common_table_expression: CommonTableExpressionNode,
+    visit_common_table_expression_name: CommonTableExpressionNameNode,
+    visit_values: ValuesNode,
+    visit_set_operation: SetOperationNode,
+    visit_on_conflict: OnConflictNode,
+    visit_on_duplicate_key: OnDuplicateKeyNode,
+    visit_or_action: OrActionNode,
+    visit_select_modifier: SelectModifierNode,
+    visit_explain: ExplainNode,
+    visit_top: TopNode,
+    visit_fetch: FetchNode,
+    visit_matched: MatchedNode,
+    visit_column_update: ColumnUpdateNode,
+    visit_create_table: CreateTableNode,
+    visit_column_definition: ColumnDefinitionNode,
+    visit_add_column: AddColumnNode,
+    visit_drop_table: DropTableNode,
+    visit_data_type: DataTypeNode,
+    visit_create_index: CreateIndexNode,
+    visit_drop_index: DropIndexNode,
+    visit_add_index: AddIndexNode,
+    visit_references: ReferencesNode,
+    visit_primary_key_constraint: PrimaryKeyConstraintNode,
+    visit_unique_constraint: UniqueConstraintNode,
+    visit_check_constraint: CheckConstraintNode,
+    visit_foreign_key_constraint: ForeignKeyConstraintNode,
+    visit_create_schema: CreateSchemaNode,
+    visit_drop_schema: DropSchemaNode,
+    visit_alter_table: AlterTableNode,
+    visit_modify_column: ModifyColumnNode,
+    visit_drop_column: DropColumnNode,
+    visit_rename_column: RenameColumnNode,
+    visit_alter_column: AlterColumnNode,
+    visit_add_constraint: AddConstraintNode,
+    visit_drop_constraint: DropConstraintNode,
+    visit_rename_constraint: RenameConstraintNode,
+    visit_create_view: CreateViewNode,
+    visit_refresh_materialized_view: RefreshMaterializedViewNode,
+    visit_drop_view: DropViewNode,
+    visit_generated: GeneratedNode,
+    visit_create_type: CreateTypeNode,
+    visit_drop_type: DropTypeNode,
+    visit_alter_type: AlterTypeNode,
+    visit_add_value: AddValueNode,
+    visit_rename_value: RenameValueNode,
+}
+
+fn walk(recorder: &mut Recorder, tree: &OperationNode) {
+    assert_eq!(walk_node_at(recorder, tree), VisitControl::Continue);
+}
 
 #[test]
-fn visitor_recursively_visits_nested_nodes() {
-    #[derive(Default)]
-    struct Recorder {
-        events: Vec<String>,
+fn every_kind_of_node_is_reached() {
+    let mut recorder = Recorder::default();
+    for tree in corpus() {
+        walk(&mut recorder, &tree);
+    }
+    let missed: Vec<_> = KINDS
+        .iter()
+        .filter(|kind| !recorder.seen.contains(*kind))
+        .collect();
+    assert!(missed.is_empty(), "never visited: {missed:?}");
+}
+
+#[test]
+fn no_identifier_or_value_is_skipped() {
+    for tree in corpus() {
+        let mut recorder = Recorder::default();
+        walk(&mut recorder, &tree);
+        // The `Debug` output names every node the tree holds.
+        let debug = format!("{tree:?}");
+        // Skips longer names that end the same way, such as `AddValueNode`.
+        let held = |start: &str| {
+            debug
+                .match_indices(start)
+                .filter(|(at, _)| !debug[..*at].ends_with(|c: char| c.is_alphabetic()))
+                .count()
+        };
+        assert_eq!(
+            recorder.identifiers,
+            held("IdentifierNode { name: \""),
+            "{debug}"
+        );
+        assert_eq!(recorder.values, held("ValueNode { value: "), "{debug}");
+    }
+}
+
+/// Logs a few node kinds, and answers one of them with a chosen control.
+struct Steered {
+    events: Vec<String>,
+    on_where: VisitControl,
+}
+
+impl OperationNodeVisitor for Steered {
+    fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
+        self.events.push(node.name.clone());
+        VisitControl::Continue
     }
 
-    impl OperationNodeVisitor for Recorder {
-        fn visit_select_query(&mut self, _node: &SelectQueryNode) -> VisitControl {
-            self.events.push("select".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_table(&mut self, node: &TableNode) -> VisitControl {
-            self.events
-                .push(format!("table:{}", node.table.identifier.name));
-            VisitControl::Continue
-        }
-
-        fn visit_column(&mut self, node: &ColumnNode) -> VisitControl {
-            self.events.push(format!("column:{}", node.column.name));
-            VisitControl::Continue
-        }
-
-        fn visit_reference(&mut self, _node: &ReferenceNode) -> VisitControl {
-            self.events.push("reference".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_alias(&mut self, _node: &AliasNode) -> VisitControl {
-            self.events.push("alias".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_select_all(&mut self, _node: &SelectAllNode) -> VisitControl {
-            self.events.push("select_all".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_binary_operation(&mut self, _node: &BinaryOperationNode) -> VisitControl {
-            self.events.push("binary".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_operator(&mut self, _node: &OperatorNode) -> VisitControl {
-            self.events.push("operator".to_string());
-            VisitControl::Continue
-        }
-
-        fn visit_value(&mut self, node: &ValueNode) -> VisitControl {
-            let label = match node.value {
-                SqlValue::Int(value) => value.to_string(),
-                ref other => format!("{other:?}"),
-            };
-            self.events.push(format!("value:{label}"));
-            VisitControl::Continue
-        }
+    fn visit_where(&mut self, _node: &WhereNode) -> VisitControl {
+        self.events.push("WHERE".into());
+        self.on_where
     }
 
-    let query: OperationNode = Select::from("users")
-        .select(("id", "name", col("aliased").as_("alias")))
-        .where_(col("left").eq(1))
-        .build()
+    fn visit_order_by(&mut self, _node: &OrderByNode) -> VisitControl {
+        self.events.push("ORDER BY".into());
+        VisitControl::Continue
+    }
+}
+
+// Traversal follows the order of the node's fields, not of the SQL.
+#[test]
+fn traversal_order_skipping_and_stopping() {
+    let tree: OperationNode = Select::from("t")
+        .select(("a", "b"))
+        .where_(col("c").eq(col("d")))
+        .order_by("e")
         .into();
-
-    let mut recorder = Recorder::default();
-
-    assert_eq!(walk_node_at(&mut recorder, &query), VisitControl::Continue);
-
-    assert_eq!(
-        recorder.events,
-        vec![
-            "select",
-            "table:users",
-            "reference",
-            "column:id",
-            "reference",
-            "column:name",
-            "alias",
-            "column:aliased",
-            "select_all",
-            "binary",
-            "reference",
-            "column:left",
-            "operator",
-            "value:1",
-        ]
-    );
-}
-
-// -------------------- Union Node Variants --------------------
-
-#[test]
-fn visitor_traverses_union_node_variants() {
-    #[derive(Default)]
-    struct Recorder {
-        events: Vec<&'static str>,
-    }
-
-    impl OperationNodeVisitor for Recorder {
-        fn visit_reference(&mut self, _node: &ReferenceNode) -> VisitControl {
-            self.events.push("reference");
-            VisitControl::Continue
-        }
-
-        fn visit_column(&mut self, _node: &ColumnNode) -> VisitControl {
-            self.events.push("column");
-            VisitControl::Continue
-        }
-
-        fn visit_select_all(&mut self, _node: &SelectAllNode) -> VisitControl {
-            self.events.push("select_all");
-            VisitControl::Continue
-        }
-
-        fn visit_value_list(&mut self, _node: &ValueListNode) -> VisitControl {
-            self.events.push("value_list");
-            VisitControl::Continue
-        }
-
-        fn visit_value(&mut self, _node: &ValueNode) -> VisitControl {
-            self.events.push("value");
-            VisitControl::Continue
-        }
-
-        fn visit_primitive_value_list(&mut self, _node: &PrimitiveValueListNode) -> VisitControl {
-            self.events.push("primitive_list");
-            VisitControl::Continue
-        }
-    }
-
-    let reference_selection = OperationNode::SelectionNode(SelectionNode {
-        selection: SelectionExpressionNode::Reference(test_reference("c")),
-    });
-
-    let mut recorder = Recorder::default();
-
-    assert_eq!(
-        walk_node_at(&mut recorder, &reference_selection),
-        VisitControl::Continue
-    );
-    assert_eq!(recorder.events, vec!["reference", "column"]);
-
-    let select_all_selection = OperationNode::SelectionNode(SelectionNode {
-        selection: SelectionExpressionNode::SelectAll(SelectAllNode),
-    });
-
-    let mut recorder = Recorder::default();
-
-    assert_eq!(
-        walk_node_at(&mut recorder, &select_all_selection),
-        VisitControl::Continue
-    );
-    assert_eq!(recorder.events, vec!["select_all"]);
-
-    let values = OperationNode::ValuesNode(ValuesNode {
-        values: vec![
-            ValuesItemNode::ValueList(ValueListNode {
-                values: vec![OperationNode::ValueNode(test_value(SqlValue::Int(1)))],
-            }),
-            ValuesItemNode::PrimitiveValueList(PrimitiveValueListNode {
-                values: vec![SqlValue::Int(2)],
-            }),
-        ],
-    });
-
-    let mut recorder = Recorder::default();
-
-    assert_eq!(walk_node_at(&mut recorder, &values), VisitControl::Continue);
-    assert_eq!(
-        recorder.events,
-        vec!["value_list", "value", "primitive_list"]
-    );
-}
-
-// -------------------- Traversal Control --------------------
-
-#[test]
-fn visitor_continue_skip_children_and_break_semantics() {
-    struct SkipSelectChildren {
-        visited: usize,
-    }
-
-    impl OperationNodeVisitor for SkipSelectChildren {
-        fn visit_select_query(&mut self, _node: &SelectQueryNode) -> VisitControl {
-            self.visited += 1;
-            VisitControl::SkipChildren
-        }
-
-        fn visit_table(&mut self, _node: &TableNode) -> VisitControl {
-            self.visited += 1;
-            VisitControl::Continue
-        }
-
-        fn visit_identifier(&mut self, _node: &IdentifierNode) -> VisitControl {
-            self.visited += 1;
-            VisitControl::Continue
-        }
-    }
-
-    let query: OperationNode = Select::from("users").select("id").build().into();
-
-    let mut skip_select = SkipSelectChildren { visited: 0 };
-
-    assert_eq!(
-        walk_node_at(&mut skip_select, &query),
-        VisitControl::Continue,
-        "SkipChildren must not terminate the whole walk_node_at"
-    );
-
-    assert_eq!(
-        skip_select.visited, 1,
-        "SkipChildren must prevent visiting descendants"
-    );
-
-    struct SkipOneSibling {
-        raw_seen: Vec<String>,
-    }
-
-    impl OperationNodeVisitor for SkipOneSibling {
-        fn visit_parens(&mut self, node: &ParensNode) -> VisitControl {
-            let should_skip = matches!(
-                &*node.node,
-                OperationNode::RawNode(raw) if raw.sql_fragments == ["skip"]
-            );
-
-            if should_skip {
-                VisitControl::SkipChildren
-            } else {
-                VisitControl::Continue
-            }
-        }
-
-        fn visit_raw(&mut self, node: &RawNode) -> VisitControl {
-            self.raw_seen.extend(node.sql_fragments.iter().cloned());
-            VisitControl::Continue
-        }
-    }
-
-    let siblings = OperationNode::FromNode(FromNode {
-        froms: vec![
-            OperationNode::ParensNode(ParensNode {
-                node: Box::new(OperationNode::RawNode(test_raw("skip"))),
-            }),
-            OperationNode::ParensNode(ParensNode {
-                node: Box::new(OperationNode::RawNode(test_raw("keep"))),
-            }),
-        ],
-    });
-
-    let mut skip_one = SkipOneSibling {
-        raw_seen: Vec::new(),
+    let visit = |on_where| {
+        let mut steered = Steered {
+            events: Vec::new(),
+            on_where,
+        };
+        let outcome = walk_node_at(&mut steered, &tree);
+        (outcome, steered.events.join(" "))
     };
 
     assert_eq!(
-        walk_node_at(&mut skip_one, &siblings),
-        VisitControl::Continue
+        visit(VisitControl::Continue),
+        (VisitControl::Continue, "t a b ORDER BY e WHERE c d".into())
     );
-
-    assert_eq!(skip_one.raw_seen, vec!["keep".to_string()]);
-
-    struct BreakAfterStop {
-        names: Vec<String>,
-    }
-
-    impl OperationNodeVisitor for BreakAfterStop {
-        fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
-            self.names.push(node.name.clone());
-
-            if node.name == "stop" {
-                VisitControl::Break
-            } else {
-                VisitControl::Continue
-            }
-        }
-    }
-
-    let tuple = OperationNode::TupleNode(TupleNode {
-        values: vec![
-            OperationNode::IdentifierNode(test_identifier("first")),
-            OperationNode::IdentifierNode(test_identifier("stop")),
-            OperationNode::IdentifierNode(test_identifier("after")),
-        ],
-    });
-
-    let mut breaker = BreakAfterStop { names: Vec::new() };
-
-    assert_eq!(walk_node_at(&mut breaker, &tuple), VisitControl::Break);
-    assert_eq!(breaker.names, vec!["first".to_string(), "stop".to_string()]);
-}
-
-// -------------------- Source Field Order --------------------
-
-#[test]
-fn visitor_follows_source_field_order() {
-    #[derive(Default)]
-    struct OrderVisitor {
-        events: Vec<&'static str>,
-    }
-
-    impl OperationNodeVisitor for OrderVisitor {
-        fn visit_column_definition(&mut self, _node: &ColumnDefinitionNode) -> VisitControl {
-            self.events.push("column");
-            VisitControl::Continue
-        }
-
-        fn visit_primary_key_constraint(
-            &mut self,
-            _node: &PrimaryKeyConstraintNode,
-        ) -> VisitControl {
-            self.events.push("constraint");
-            VisitControl::Continue
-        }
-
-        fn visit_add_index(&mut self, _node: &AddIndexNode) -> VisitControl {
-            self.events.push("index");
-            VisitControl::Continue
-        }
-
-        fn visit_raw(&mut self, node: &RawNode) -> VisitControl {
-            self.events
-                .push(match node.sql_fragments.first().map(String::as_str) {
-                    Some("front") => "front_modifier",
-                    Some("end") => "end_modifier",
-                    Some("select") => "select_query",
-                    _ => "other_raw",
-                });
-
-            VisitControl::Continue
-        }
-    }
-
-    let create_table = CreateTableNode {
-        table: test_table("users"),
-        columns: vec![ColumnDefinitionNode {
-            column: test_col("id"),
-            data_type: Box::new(OperationNode::ValueNode(test_value(SqlValue::Int(1)))),
-            references: None,
-            primary_key: None,
-            auto_increment: None,
-            unique: None,
-            not_null: None,
-            default_to: None,
-            check: None,
-            generated: None,
-            unsigned: None,
-            front_modifiers: None,
-            end_modifiers: None,
-            nulls_not_distinct: None,
-            identity: None,
-            if_not_exists: None,
-        }],
-        constraints: Some(vec![ConstraintNode::PrimaryKey(PrimaryKeyConstraintNode {
-            columns: vec![test_col("id")],
-            name: None,
-            deferrable: None,
-            initially_deferred: None,
-        })]),
-        indexes: Some(vec![AddIndexNode {
-            name: test_identifier("idx"),
-            columns: None,
-            unique: None,
-            using: None,
-            if_not_exists: None,
-        }]),
-        temporary: None,
-        if_not_exists: None,
-        on_commit: None,
-        front_modifiers: Some(vec![OperationNode::RawNode(test_raw("front"))]),
-        end_modifiers: Some(vec![OperationNode::RawNode(test_raw("end"))]),
-        select_query: Some(Box::new(OperationNode::RawNode(test_raw("select")))),
-    };
-
-    let mut visitor = OrderVisitor::default();
-
     assert_eq!(
-        walk_node_at(&mut visitor, &OperationNode::CreateTableNode(create_table)),
-        VisitControl::Continue
+        visit(VisitControl::SkipChildren),
+        (VisitControl::Continue, "t a b ORDER BY e WHERE".into())
     );
-
     assert_eq!(
-        visitor.events,
-        vec![
-            "column",
-            "constraint",
-            "index",
-            "front_modifier",
-            "end_modifier",
-            "select_query",
-        ]
+        visit(VisitControl::Break),
+        (VisitControl::Break, "t a b ORDER BY e WHERE".into())
     );
 }

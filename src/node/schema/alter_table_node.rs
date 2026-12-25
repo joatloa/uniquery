@@ -1,14 +1,10 @@
 //! Mirrors Kysely's `AlterTableNode`.
 
 use crate::node::{
-    AddConstraintNode, AddIndexNode, AlterTableColumnAlterationNode, DropConstraintNode,
-    DropIndexNode, IdentifierNode, OperationNode, RenameConstraintNode, TableNode,
+    AlterTableColumnAlterationNode, IdentifierNode, OperationNode, RenameConstraintNode, TableNode,
     identifier::walk_identifier,
     reference::walk_table,
-    schema::{
-        walk_add_constraint, walk_add_index, walk_alter_table_column_alteration,
-        walk_drop_constraint, walk_drop_index, walk_rename_constraint,
-    },
+    schema::{walk_alter_table_column_alteration, walk_rename_constraint},
     visitor::{OperationNodeVisitor, VisitControl},
 };
 
@@ -18,11 +14,7 @@ pub struct AlterTableNode {
     pub rename_to: Option<TableNode>,
     pub set_schema: Option<IdentifierNode>,
     pub column_alterations: Option<Vec<AlterTableColumnAlterationNode>>,
-    pub add_constraint: Option<AddConstraintNode>,
-    pub drop_constraint: Option<DropConstraintNode>,
     pub rename_constraint: Option<RenameConstraintNode>,
-    pub add_index: Option<AddIndexNode>,
-    pub drop_index: Option<DropIndexNode>,
 }
 
 impl From<AlterTableNode> for OperationNode {
@@ -60,28 +52,8 @@ pub(crate) fn walk_alter_table<V: OperationNodeVisitor + ?Sized>(
             }
         }
     }
-    if let Some(child) = &node.add_constraint
-        && let VisitControl::Break = walk_add_constraint(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.drop_constraint
-        && let VisitControl::Break = walk_drop_constraint(visitor, child)
-    {
-        return VisitControl::Break;
-    }
     if let Some(child) = &node.rename_constraint
         && let VisitControl::Break = walk_rename_constraint(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.add_index
-        && let VisitControl::Break = walk_add_index(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.drop_index
-        && let VisitControl::Break = walk_drop_index(visitor, child)
     {
         return VisitControl::Break;
     }

@@ -52,3 +52,5 @@ impl From<DropIndex> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(DropIndex, crate::node::DropIndexNode);

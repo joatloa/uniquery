@@ -22,6 +22,19 @@ pub fn case() -> CaseBuilder {
     })
 }
 
+/// Simple `CASE value WHEN match THEN result ... END`.
+///
+/// ```
+/// use uniquery::builder::{expr::col, *};
+/// let label = case_of(col("kind")).when(val(1)).then("one").end();
+/// # let _ = label;
+/// ```
+pub fn case_of(value: impl IntoValue) -> CaseBuilder {
+    let mut builder = case();
+    builder.node.value = Some(Box::new(value.into_value().into()));
+    builder
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CaseBuilder {
     node: CaseNode,
@@ -48,9 +61,9 @@ impl CaseBuilder {
     /// ```rust,ignore
     /// let case = builder.when(condition);
     /// ```
-    pub fn when(mut self, condition: impl Into<OperationNode>) -> CaseThenBuilder {
+    pub fn when(mut self, condition: impl Into<Expr>) -> CaseThenBuilder {
         self.node.when.get_or_insert_with(Vec::new).push(WhenNode {
-            condition: Box::new(condition.into()),
+            condition: Box::new(condition.into().into()),
             result: None,
         });
 
@@ -101,9 +114,9 @@ impl CaseWhenBuilder {
     /// ```rust,ignore
     /// let case = builder.when(condition);
     /// ```
-    pub fn when(mut self, condition: impl Into<OperationNode>) -> CaseThenBuilder {
+    pub fn when(mut self, condition: impl Into<Expr>) -> CaseThenBuilder {
         self.node.when.get_or_insert_with(Vec::new).push(WhenNode {
-            condition: Box::new(condition.into()),
+            condition: Box::new(condition.into().into()),
             result: None,
         });
 

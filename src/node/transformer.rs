@@ -434,6 +434,20 @@ pub trait OperationNodeTransformer {
             AlterTableColumnAlterationNode::AlterColumn(child) => {
                 AlterTableColumnAlterationNode::AlterColumn(self.transform_alter_column(child))
             }
+            AlterTableColumnAlterationNode::AddConstraint(child) => {
+                AlterTableColumnAlterationNode::AddConstraint(self.transform_add_constraint(child))
+            }
+            AlterTableColumnAlterationNode::DropConstraint(child) => {
+                AlterTableColumnAlterationNode::DropConstraint(
+                    self.transform_drop_constraint(child),
+                )
+            }
+            AlterTableColumnAlterationNode::AddIndex(child) => {
+                AlterTableColumnAlterationNode::AddIndex(self.transform_add_index(child))
+            }
+            AlterTableColumnAlterationNode::DropIndex(child) => {
+                AlterTableColumnAlterationNode::DropIndex(self.transform_drop_index(child))
+            }
             AlterTableColumnAlterationNode::ModifyColumn(child) => {
                 AlterTableColumnAlterationNode::ModifyColumn(self.transform_modify_column(child))
             }
@@ -765,6 +779,7 @@ pub trait OperationNodeTransformer {
     /// Default recursive transformation for [`OverNode`].
     fn default_transform_over(&mut self, node: OverNode) -> OverNode {
         OverNode {
+            frame: node.frame,
             order_by: node.order_by.map(|child| self.transform_order_by(child)),
             partition_by: node
                 .partition_by
@@ -1857,19 +1872,9 @@ pub trait OperationNodeTransformer {
                     .map(|child| self.transform_alter_table_column_alteration(child))
                     .collect()
             }),
-            add_constraint: node
-                .add_constraint
-                .map(|child| self.transform_add_constraint(child)),
-            drop_constraint: node
-                .drop_constraint
-                .map(|child| self.transform_drop_constraint(child)),
             rename_constraint: node
                 .rename_constraint
                 .map(|child| self.transform_rename_constraint(child)),
-            add_index: node.add_index.map(|child| self.transform_add_index(child)),
-            drop_index: node
-                .drop_index
-                .map(|child| self.transform_drop_index(child)),
         }
     }
 

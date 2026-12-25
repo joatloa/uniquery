@@ -41,3 +41,5 @@ impl From<CreateType> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(CreateType, crate::node::CreateTypeNode);

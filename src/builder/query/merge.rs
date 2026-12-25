@@ -1,9 +1,12 @@
+use std::marker::PhantomData;
+
 use super::cte::{Cte, IntoCteName, empty_with, push_cte};
 use crate::{
     builder::{
         convert::*,
-        expr::{Expr, and_into},
+        expr::{Expr, and_into, table},
     },
+    compiler::{CompileError, CompiledQuery, SqlCompiler},
     node::*,
 };
 
@@ -27,6 +30,7 @@ pub struct Merge {
 
 statement!(Merge, MergeQueryNode, "Merge::into(\"a\")");
 returning!(Merge, "Merge::into(\"a\")");
+end_modifier!(Merge);
 
 impl Merge {
     /// Starts a `MERGE INTO` a table.
@@ -37,10 +41,11 @@ impl Merge {
     /// # let _ = query;
     /// ```
     pub fn into(target: impl IntoTable) -> Self {
-        let target = match target.into_table().0 {
+        let target = match target.into_table() {
             OperationNode::TableNode(table) => MergeTargetNode::Table(table),
             OperationNode::AliasNode(alias) => MergeTargetNode::Alias(alias),
-            _ => unreachable!("IntoTable must produce a table or aliased table"),
+            // Not a table: an empty name, which `compile_query` rejects.
+            _ => MergeTargetNode::Table(table("")),
         };
         Self {
             node: MergeQueryNode {
@@ -64,53 +69,47 @@ impl Merge {
     /// let query = Merge::into("a").using("b", col("a.id").eq(col("b.id")));
     /// # let _ = query;
     /// ```
-    pub fn using(mut self, source: impl IntoTable, on: Expr) -> Self {
+    pub fn using(mut self, source: impl IntoTable, on: impl Into<Expr>) -> Self {
         self.node.using = Some(JoinNode {
             join_type: JoinType::Using,
-            table: Box::new(source.into_table().into()),
+            table: Box::new(source.into_table()),
             on: Some(OnNode {
-                on: Box::new(on.into()),
+                on: Box::new(on.into().into()),
             }),
         });
         self
     }
 
-    fn when(self, not: bool) -> MergeWhen {
-        let matched = MatchedNode {
-            not,
-            by_source: false,
-        };
+    fn when<K>(self, not: bool, by_source: bool) -> MergeWhen<K> {
         MergeWhen {
             merge: self,
-            condition: matched.into(),
-            not_matched: not,
+            condition: MatchedNode { not, by_source }.into(),
+            kind: PhantomData,
         }
     }
 
-    /// Starts a `WHEN MATCHED` branch. Branches append.
-    ///
-    /// ```
-    /// use uniquery::builder::Merge;
-    /// let query = Merge::into("a").when_matched().then_delete();
-    /// # let _ = query;
-    /// ```
-    pub fn when_matched(self) -> MergeWhen {
-        self.when(false)
+    /// `WHEN MATCHED`: update, delete or do nothing.
+    pub fn when_matched(self) -> MergeWhen<Matched> {
+        self.when(false, false)
     }
 
-    /// Starts a `WHEN NOT MATCHED` branch. Branches append.
+    /// `WHEN NOT MATCHED`: insert or do nothing.
     ///
+    /// ```compile_fail
+    /// use uniquery::builder::*;
+    /// Merge::into("a").when_not_matched().then_delete();
     /// ```
-    /// use uniquery::builder::Merge;
-    /// let query = Merge::into("a").when_not_matched().then_do_nothing();
-    /// # let _ = query;
-    /// ```
-    pub fn when_not_matched(self) -> MergeWhen {
-        self.when(true)
+    pub fn when_not_matched(self) -> MergeWhen<NotMatched> {
+        self.when(true, false)
+    }
+
+    /// `WHEN NOT MATCHED BY SOURCE`: update, delete or do nothing
+    /// (PostgreSQL 17, SQL Server).
+    pub fn when_not_matched_by_source(self) -> MergeWhen<Matched> {
+        self.when(true, true)
     }
 }
 
-/// SQL text interleaved with the nodes that follow each piece of it.
 #[derive(Default)]
 struct Action {
     sql: Vec<String>,
@@ -133,24 +132,32 @@ impl Action {
 }
 
 /// A `WHEN` branch waiting for its action.
+/// Marker: the branch has an existing target row.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Matched {}
+
+/// Marker: the branch has no target row yet.
+#[derive(Debug, Clone, PartialEq)]
+pub enum NotMatched {}
+
 #[derive(Debug, Clone, PartialEq)]
 #[must_use = "finish with a then_* method"]
-pub struct MergeWhen {
+pub struct MergeWhen<K> {
     merge: Merge,
     condition: OperationNode,
-    not_matched: bool,
+    kind: PhantomData<K>,
 }
 
-impl MergeWhen {
-    /// Narrows the branch. Repeated calls join with `AND`.
+impl<K> MergeWhen<K> {
+    /// Adds a condition to this branch.
     ///
     /// ```
-    /// use uniquery::builder::{Merge, expr::col};
-    /// let query = Merge::into("a").when_matched().and(col("b.gone").eq(true)).then_delete();
-    /// # let _ = query;
+    /// use uniquery::builder::{expr::col, *};
+    /// let query = Merge::into("a").when_matched().and(col("id").gt(1)).then_delete();
+    /// # let _ = (query, col("id"));
     /// ```
-    pub fn and(mut self, condition: Expr) -> Self {
-        self.condition = and_into(Some(self.condition), condition);
+    pub fn and(mut self, condition: impl Into<Expr>) -> Self {
+        self.condition = and_into(Some(self.condition), condition.into());
         self
     }
 
@@ -166,19 +173,40 @@ impl MergeWhen {
         self.merge
     }
 
-    /// `THEN UPDATE SET ...`. Only valid after `when_matched`.
+    /// `THEN DO NOTHING`.
     ///
     /// ```
-    /// use uniquery::builder::Merge;
+    /// use uniquery::builder::{expr::col, *};
+    /// let query = Merge::into("a").when_matched().then_do_nothing();
+    /// # let _ = (query, col("id"));
+    /// ```
+    pub fn then_do_nothing(self) -> Merge {
+        self.finish(Action::default().end("DO NOTHING"))
+    }
+}
+
+impl MergeWhen<Matched> {
+    /// `THEN UPDATE SET ...`.
+    ///
+    /// ```
+    /// use uniquery::builder::{expr::col, *};
     /// let query = Merge::into("a").when_matched().then_update(|u| u.set("x", 1));
-    /// # let _ = query;
+    /// # let _ = (query, col("id"));
     /// ```
     pub fn then_update(self, build: impl FnOnce(MergeUpdate) -> MergeUpdate) -> Merge {
-        debug_assert!(!self.not_matched, "UPDATE needs when_matched");
         let update = build(MergeUpdate {
             updates: Vec::new(),
         });
         let mut action = Action::default();
+        if update.updates.is_empty() {
+            // Nothing to set: an empty name, which `compile_query` rejects.
+            action.push(
+                "UPDATE SET ",
+                IdentifierNode {
+                    name: String::new(),
+                },
+            );
+        }
         let mut separator = "UPDATE SET ";
         for update in update.updates {
             action.push(separator, update);
@@ -195,23 +223,22 @@ impl MergeWhen {
     /// # let _ = query;
     /// ```
     pub fn then_delete(self) -> Merge {
-        debug_assert!(!self.not_matched, "DELETE needs when_matched");
         self.finish(Action::default().end("DELETE"))
     }
+}
 
-    /// `THEN INSERT (columns) VALUES (values)`. Only valid after
-    /// `when_not_matched`.
+impl MergeWhen<NotMatched> {
+    /// `THEN INSERT (...) VALUES (...)`.
     ///
     /// ```
-    /// use uniquery::builder::{Merge, expr::col};
-    /// let query = Merge::into("a").when_not_matched().then_insert("id", col("b.id"));
-    /// # let _ = query;
+    /// use uniquery::builder::{expr::col, *};
+    /// let query = Merge::into("a").when_not_matched().then_insert("id", col("s.id"));
+    /// # let _ = (query, col("id"));
     /// ```
-    pub fn then_insert(self, columns: impl IntoColumns, values: impl IntoValues) -> Merge {
-        debug_assert!(self.not_matched, "INSERT needs when_not_matched");
+    pub fn then_insert(self, columns: impl IntoExprs, values: impl IntoValues) -> Merge {
         let mut action = Action::default();
         let mut separator = "INSERT (";
-        for column in columns.into_columns() {
+        for column in columns.into_exprs() {
             action.push(separator, column.into_column_name());
             separator = ", ";
         }
@@ -222,20 +249,8 @@ impl MergeWhen {
         }
         self.finish(action.end(")"))
     }
-
-    /// `THEN DO NOTHING`.
-    ///
-    /// ```
-    /// use uniquery::builder::Merge;
-    /// let query = Merge::into("a").when_matched().then_do_nothing();
-    /// # let _ = query;
-    /// ```
-    pub fn then_do_nothing(self) -> Merge {
-        self.finish(Action::default().end("DO NOTHING"))
-    }
 }
 
-/// The `UPDATE` action of a merge branch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MergeUpdate {
     updates: Vec<ColumnUpdateNode>,
@@ -249,9 +264,9 @@ impl MergeUpdate {
     /// let query = Merge::into("a").when_matched().then_update(|u| u.set("x", 1).set("y", 2));
     /// # let _ = query;
     /// ```
-    pub fn set(mut self, column: impl IntoColumn, value: impl IntoValue) -> Self {
+    pub fn set(mut self, column: impl IntoExpr, value: impl IntoValue) -> Self {
         self.updates.push(ColumnUpdateNode {
-            column: Box::new(column.into_column().into()),
+            column: Box::new(column.into_expr().into()),
             value: Box::new(value.into_value().into()),
         });
         self

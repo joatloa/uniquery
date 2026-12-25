@@ -1,7 +1,7 @@
 use super::shared::schemable;
 use crate::{
-    builder::{convert::IntoColumns, expr::Expr},
-    node::{CreateViewAsNode, CreateViewNode, OperationNode, RawNode, SelectQueryNode},
+    builder::{convert::IntoExprs, expr::Expr, query::Select},
+    node::{CreateViewAsNode, CreateViewNode, OperationNode, RawNode},
 };
 
 /// Builds `CREATE VIEW`.
@@ -51,10 +51,10 @@ impl CreateView {
     }
 
     /// Sets the view's column names.
-    pub fn columns(mut self, columns: impl IntoColumns) -> Self {
+    pub fn columns(mut self, columns: impl IntoExprs) -> Self {
         self.node.columns = Some(
             columns
-                .into_columns()
+                .into_exprs()
                 .into_iter()
                 .map(Expr::into_column_name)
                 .collect(),
@@ -63,8 +63,8 @@ impl CreateView {
     }
 
     /// Uses a select query as the view body.
-    pub fn as_select(mut self, query: SelectQueryNode) -> Self {
-        self.node.as_query = Some(CreateViewAsNode::SelectQuery(query));
+    pub fn as_select(mut self, query: Select) -> Self {
+        self.node.as_query = Some(CreateViewAsNode::SelectQuery(query.build()));
         self
     }
 
@@ -85,3 +85,5 @@ impl From<CreateView> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(CreateView, crate::node::CreateViewNode);

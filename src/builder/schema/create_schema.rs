@@ -35,3 +35,5 @@ impl From<CreateSchema> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(CreateSchema, crate::node::CreateSchemaNode);

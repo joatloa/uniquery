@@ -1,269 +1,84 @@
-//! Transformer recursion, customization, and preservation behavior.
+//! What the transformer rewrites, and what it leaves alone.
 
 mod common;
-use common::*;
+
+use common::corpus;
 use uniquery::{
     builder::*,
-    node::{
-        transformer::OperationNodeTransformer,
-        visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
-        *,
-    },
+    compiler::{PostgresDialect, SqlCompiler},
+    node::{transformer::OperationNodeTransformer, *},
 };
 
-struct SuffixTransformer;
+struct Identity;
 
-impl OperationNodeTransformer for SuffixTransformer {
+impl OperationNodeTransformer for Identity {}
+
+/// Marks every identifier it is handed.
+struct Suffix;
+
+impl OperationNodeTransformer for Suffix {
     fn transform_identifier(&mut self, mut node: IdentifierNode) -> IdentifierNode {
-        node.name.push_str("_x");
-        node
-    }
-
-    fn transform_value(&mut self, mut node: ValueNode) -> ValueNode {
-        if let SqlValue::Int(value) = &mut node.value {
-            *value += 1;
-        }
+        node.name.push('~');
         node
     }
 }
 
-struct DropFilterAndSuffixTransformer;
-
-impl OperationNodeTransformer for DropFilterAndSuffixTransformer {
-    fn transform_identifier(&mut self, mut node: IdentifierNode) -> IdentifierNode {
-        node.name.push_str("_x");
-        node
+#[test]
+fn the_default_transformer_changes_nothing() {
+    for tree in corpus() {
+        assert_eq!(Identity.transform_operation_node(tree.clone()), tree);
     }
+}
 
+#[test]
+fn an_override_reaches_every_identifier() {
+    const START: &str = "IdentifierNode { name: \"";
+    for tree in corpus() {
+        let debug = format!("{:?}", Suffix.transform_operation_node(tree));
+        for found in debug.split(START).skip(1) {
+            let name = found.split('"').next().unwrap();
+            assert!(name.ends_with('~'), "`{name}` was not reached in {debug}");
+        }
+    }
+}
+
+/// Adds a tenant filter to every `SELECT`, including nested ones.
+struct Tenant;
+
+impl OperationNodeTransformer for Tenant {
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
-        let mut node = self.default_transform_select_query(node);
-        node.filter = None;
-        node
+        let node = self.default_transform_select_query(node);
+        // Back into a builder, to add the condition the usual way.
+        let query: Select = node.into();
+        query.where_(col("tenant").eq(7)).build()
     }
 }
-
-#[derive(Default)]
-struct NameCollector {
-    names: Vec<String>,
-}
-
-impl OperationNodeVisitor for NameCollector {
-    fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
-        self.names.push(node.name.clone());
-        VisitControl::Continue
-    }
-}
-
-fn identifier_names(node: &OperationNode) -> Vec<String> {
-    let mut collector = NameCollector::default();
-    assert_eq!(walk_node_at(&mut collector, node), VisitControl::Continue);
-    collector.names
-}
-
-// -------------------- Transformer Recursion --------------------
 
 #[test]
-fn transformer_modifies_nested_children_and_preserves_source_and_untouched_fields() {
-    let query: OperationNode = Select::from(("users", "accounts"))
-        .select(["first", "second"])
-        .where_(col("left").eq(41))
-        .build()
+fn an_override_can_reuse_the_default_recursion() {
+    let source: OperationNode = Select::from("orders")
+        .select("id")
+        .where_(col("user_id").in_(Select::from("users").select("id")))
+        .union(Select::from("archive").select("id"))
         .into();
 
-    let original = query.clone();
+    let rewritten = Tenant.transform_operation_node(source.clone());
 
-    let transformed = SuffixTransformer.transform_operation_node(query.clone());
-    assert_eq!(query, original);
-
+    let sql = |tree: &OperationNode| PostgresDialect::compile_query(tree).unwrap().sql;
     assert_eq!(
-        identifier_names(&transformed),
-        vec!["users_x", "accounts_x", "first_x", "second_x", "left_x"]
+        sql(&rewritten),
+        r#"SELECT "id" FROM "orders" WHERE "user_id" IN (SELECT "id" FROM "users" WHERE "tenant" = $1) AND "tenant" = $2 UNION SELECT "id" FROM "archive" WHERE "tenant" = $3"#
     );
     assert_eq!(
-        identifier_names(&query),
-        vec!["users", "accounts", "first", "second", "left"]
-    );
-
-    match transformed {
-        OperationNode::SelectQueryNode(select) => {
-            let from = select.from.expect("from should be preserved");
-            assert_eq!(
-                from.froms,
-                vec![
-                    OperationNode::TableNode(table("users_x")),
-                    OperationNode::TableNode(table("accounts_x")),
-                ]
-            );
-
-            let reference = |name: &str| ReferenceNode {
-                column: ReferenceColumnNode::Column(test_col(name)),
-                table: None,
-            };
-
-            let selections = select.selections.expect("selections should be preserved");
-            assert_eq!(
-                selections,
-                vec![
-                    SelectionNode {
-                        selection: SelectionExpressionNode::Reference(reference("first_x")),
-                    },
-                    SelectionNode {
-                        selection: SelectionExpressionNode::Reference(reference("second_x")),
-                    },
-                ]
-            );
-
-            let filter = select.filter.expect("filter should be preserved");
-            match *filter.filter {
-                OperationNode::BinaryOperationNode(binary) => {
-                    match *binary.left_operand {
-                        OperationNode::ReferenceNode(reference) => {
-                            assert_eq!(
-                                reference,
-                                ReferenceNode {
-                                    column: ReferenceColumnNode::Column(test_col("left_x")),
-                                    table: None,
-                                }
-                            );
-                        }
-                        other => panic!("expected reference operand, got {other:?}"),
-                    }
-
-                    match *binary.operator {
-                        OperationNode::OperatorNode(operator) => {
-                            assert_eq!(operator.operator, Operator::Eq)
-                        }
-                        other => panic!("expected operator, got {other:?}"),
-                    }
-
-                    match *binary.right_operand {
-                        OperationNode::ValueNode(value_node) => {
-                            assert_eq!(value_node.value, SqlValue::Int(42));
-                            assert_eq!(value_node.immediate, None);
-                        }
-                        other => panic!("expected value operand, got {other:?}"),
-                    }
-                }
-                other => panic!("expected binary operation, got {other:?}"),
-            }
-        }
-        other => panic!("expected select query, got {other:?}"),
-    }
-}
-
-// -------------------- Transformer Overrides --------------------
-
-#[test]
-fn transformer_override_can_reuse_default_recursion_and_customize_result() {
-    let query: OperationNode = Select::new()
-        .select("kept")
-        .where_(col("active").eq(true))
-        .build()
-        .into();
-
-    let original = query.clone();
-
-    let transformed = DropFilterAndSuffixTransformer.transform_operation_node(query.clone());
-    assert_eq!(query, original);
-
-    match transformed {
-        OperationNode::SelectQueryNode(select) => {
-            assert!(select.filter.is_none());
-            assert_eq!(
-                select.selections,
-                Some(vec![SelectionNode {
-                    selection: SelectionExpressionNode::Reference(test_reference("kept_x")),
-                }])
-            );
-        }
-        other => panic!("expected select query, got {other:?}"),
-    }
-}
-
-// -------------------- Optional Fields and Empty Collections --------------------
-
-#[test]
-fn transformer_preserves_absent_optional_fields_and_empty_collections() {
-    let absent = Select::new().build();
-
-    let mut present_empty = Select::new().select(Vec::<String>::new()).build();
-    present_empty.with = Some(WithNode {
-        expressions: vec![],
-        recursive: None,
-    });
-
-    let absent: OperationNode = absent.into();
-    let present_empty: OperationNode = present_empty.into();
-
-    let absent_transformed = IdentityTransformer.transform_operation_node(absent.clone());
-    let present_transformed = IdentityTransformer.transform_operation_node(present_empty.clone());
-
-    assert_eq!(absent_transformed, absent);
-    assert_eq!(present_transformed, present_empty);
-
-    match (absent_transformed, present_transformed) {
-        (OperationNode::SelectQueryNode(absent), OperationNode::SelectQueryNode(present)) => {
-            assert!(absent.with.is_none());
-            assert!(absent.selections.is_none());
-
-            assert!(matches!(
-                present.with,
-                Some(WithNode {
-                    ref expressions,
-                    recursive: None,
-                }) if expressions.is_empty()
-            ));
-
-            assert!(matches!(
-                present.selections,
-                Some(ref selections) if selections.is_empty()
-            ));
-        }
-        _ => panic!("expected select queries"),
-    }
-
-    let immediate_none = OperationNode::ValueNode(ValueNode {
-        value: SqlValue::Int(1),
-        immediate: None,
-    });
-
-    let immediate_false = OperationNode::ValueNode(ValueNode {
-        value: SqlValue::Int(1),
-        immediate: Some(false),
-    });
-
-    assert_ne!(immediate_none, immediate_false);
-
-    assert_eq!(
-        IdentityTransformer.transform_operation_node(immediate_none.clone()),
-        immediate_none
-    );
-
-    assert_eq!(
-        IdentityTransformer.transform_operation_node(immediate_false.clone()),
-        immediate_false
+        sql(&source),
+        r#"SELECT "id" FROM "orders" WHERE "user_id" IN (SELECT "id" FROM "users") UNION SELECT "id" FROM "archive""#
     );
 }
 
-// -------------------- Nested Set Operations --------------------
-
 #[test]
-fn transformer_recurses_through_nested_set_operation_queries() {
-    let query: OperationNode = Select::new()
-        .union(Select::new().select("deep"))
-        .build()
-        .into();
-
-    let original = query.clone();
-
-    assert_eq!(
-        IdentityTransformer.transform_operation_node(query.clone()),
-        original
-    );
-
-    let transformed = SuffixTransformer.transform_operation_node(query.clone());
-
-    assert_eq!(identifier_names(&transformed), vec!["deep_x"]);
-    assert_eq!(identifier_names(&query), vec!["deep"]);
-    assert_eq!(query, original);
+fn absent_and_empty_stay_distinct() {
+    let mut node = Select::new().build();
+    node.selections = Some(Vec::new());
+    let tree = OperationNode::from(node);
+    assert_eq!(Identity.transform_operation_node(tree.clone()), tree);
 }

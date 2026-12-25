@@ -14,14 +14,19 @@
 //! # let _ = query;
 //! ```
 
-pub mod convert;
+#[macro_use]
 pub mod expr;
+#[macro_use]
+pub mod convert;
 mod expression;
 pub mod query;
 pub mod schema;
 
-pub use convert::{IntoColumn, IntoColumns, IntoTable, IntoTables, IntoValue, IntoValues, null};
-pub use expr::{Expr, all, cast, col, table, val};
+pub use convert::{IntoExpr, IntoExprs, IntoTable, IntoTables, IntoValue, IntoValues, null};
+pub use expr::{
+    Aliased, Expr, SortKey, Star, all, cast, col, exists, lit, neg, not_exists, sql, table, tuple,
+    val,
+};
 pub use expression::*;
 pub use query::*;
 pub use schema::*;

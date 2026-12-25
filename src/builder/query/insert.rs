@@ -7,6 +7,7 @@ use crate::{
         convert::*,
         expr::{Expr, add_where},
     },
+    compiler::{CompileError, CompiledQuery, SqlCompiler},
     node::*,
 };
 
@@ -28,10 +29,11 @@ pub struct Insert {
 
 statement!(Insert, InsertQueryNode, "Insert::into(\"a\")");
 returning!(Insert, "Insert::into(\"a\")");
+end_modifier!(Insert);
 
-fn update(column: impl IntoColumn, value: impl IntoValue) -> ColumnUpdateNode {
+fn update(column: impl IntoExpr, value: impl IntoValue) -> ColumnUpdateNode {
     ColumnUpdateNode {
-        column: Box::new(column.into_column().into()),
+        column: Box::new(column.into_expr().into()),
         value: Box::new(value.into_value().into()),
     }
 }
@@ -73,13 +75,11 @@ impl Insert {
     /// let query = Insert::into("a").columns(["x", "y"]);
     /// # let _ = query;
     /// ```
-    pub fn columns(mut self, columns: impl IntoColumns) -> Self {
-        self.node.columns.get_or_insert_with(Vec::new).extend(
-            columns
-                .into_columns()
-                .into_iter()
-                .map(Expr::into_column_name),
-        );
+    pub fn columns(mut self, columns: impl IntoExprs) -> Self {
+        self.node
+            .columns
+            .get_or_insert_with(Vec::new)
+            .extend(columns.into_exprs().into_iter().map(Expr::into_column_name));
         self
     }
 
@@ -160,9 +160,33 @@ impl Insert {
     /// let query = Insert::into("a").columns("id").values(1).on_conflict("id").do_nothing();
     /// # let _ = query;
     /// ```
-    pub fn on_conflict(self, columns: impl IntoColumns) -> InsertConflict {
+    /// `INSERT OR IGNORE` on SQLite, `INSERT IGNORE` on MySQL. PostgreSQL
+    /// uses `on_conflict(..).do_nothing()` instead.
+    pub fn or_ignore(mut self) -> Self {
+        self.node.or_action = Some(OrActionNode {
+            action: "ignore".into(),
+        });
+        self
+    }
+
+    /// `INSERT OR REPLACE` (SQLite). MySQL uses `replace()`.
+    pub fn or_replace(mut self) -> Self {
+        self.node.or_action = Some(OrActionNode {
+            action: "replace".into(),
+        });
+        self
+    }
+
+    /// Conflict target that is an expression index, e.g. `lower(email)`.
+    pub fn on_conflict_expr(self, expression: impl IntoExpr) -> InsertConflict {
+        let mut conflict = InsertConflict::new(self, None, None);
+        conflict.node.index_expression = Some(Box::new(expression.into_expr().into()));
+        conflict
+    }
+
+    pub fn on_conflict(self, columns: impl IntoExprs) -> InsertConflict {
         let columns = columns
-            .into_columns()
+            .into_exprs()
             .into_iter()
             .map(Expr::into_column_name)
             .collect();
@@ -189,11 +213,7 @@ impl Insert {
     /// let query = Insert::into("a").columns("n").values(1).on_duplicate_key_update("n", 2);
     /// # let _ = query;
     /// ```
-    pub fn on_duplicate_key_update(
-        mut self,
-        column: impl IntoColumn,
-        value: impl IntoValue,
-    ) -> Self {
+    pub fn on_duplicate_key_update(mut self, column: impl IntoExpr, value: impl IntoValue) -> Self {
         self.node
             .on_duplicate_key
             .get_or_insert_with(|| OnDuplicateKeyNode {
@@ -241,7 +261,7 @@ impl InsertConflict {
     ///     .on_conflict("id").where_(col("active").eq(true)).do_nothing();
     /// # let _ = query;
     /// ```
-    pub fn where_(mut self, condition: Expr) -> Self {
+    pub fn where_(mut self, condition: impl Into<Expr>) -> Self {
         add_where(&mut self.node.index_where, condition);
         self
     }
@@ -299,7 +319,7 @@ impl ConflictUpdate {
     ///     .on_conflict("id").do_update(|u| u.set("x", 1).set("y", 2));
     /// # let _ = query;
     /// ```
-    pub fn set(mut self, column: impl IntoColumn, value: impl IntoValue) -> Self {
+    pub fn set(mut self, column: impl IntoExpr, value: impl IntoValue) -> Self {
         self.updates.push(update(column, value));
         self
     }
@@ -312,8 +332,14 @@ impl ConflictUpdate {
     ///     .on_conflict("id").do_update(|u| u.set("x", 1).where_(col("a.x").ne(1)));
     /// # let _ = query;
     /// ```
-    pub fn where_(mut self, condition: Expr) -> Self {
+    pub fn where_(mut self, condition: impl Into<Expr>) -> Self {
         add_where(&mut self.filter, condition);
         self
     }
+}
+
+/// The `DEFAULT` keyword in place of one inserted value. SQLite has no such
+/// keyword and gets `NULL`.
+pub fn default_value() -> Expr {
+    Expr::from(OperationNode::from(DefaultInsertValueNode))
 }

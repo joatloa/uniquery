@@ -1,10 +1,11 @@
 //! Mirrors Kysely's `AlterTableColumnAlterationNode` union type.
 
 use crate::node::{
-    AddColumnNode, AlterColumnNode, DropColumnNode, ModifyColumnNode, RenameColumnNode,
+    AddColumnNode, AddConstraintNode, AddIndexNode, AlterColumnNode, DropColumnNode,
+    DropConstraintNode, DropIndexNode, ModifyColumnNode, RenameColumnNode,
     schema::{
-        walk_add_column, walk_alter_column, walk_drop_column, walk_modify_column,
-        walk_rename_column,
+        walk_add_column, walk_add_constraint, walk_add_index, walk_alter_column, walk_drop_column,
+        walk_drop_constraint, walk_drop_index, walk_modify_column, walk_rename_column,
     },
     visitor::{OperationNodeVisitor, VisitControl},
 };
@@ -17,6 +18,10 @@ pub enum AlterTableColumnAlterationNode {
     DropColumn(DropColumnNode),
     AlterColumn(AlterColumnNode),
     ModifyColumn(ModifyColumnNode),
+    AddConstraint(AddConstraintNode),
+    DropConstraint(DropConstraintNode),
+    AddIndex(AddIndexNode),
+    DropIndex(DropIndexNode),
 }
 
 pub(crate) fn walk_alter_table_column_alteration<V: OperationNodeVisitor + ?Sized>(
@@ -29,5 +34,11 @@ pub(crate) fn walk_alter_table_column_alteration<V: OperationNodeVisitor + ?Size
         AlterTableColumnAlterationNode::DropColumn(child) => walk_drop_column(visitor, child),
         AlterTableColumnAlterationNode::AlterColumn(child) => walk_alter_column(visitor, child),
         AlterTableColumnAlterationNode::ModifyColumn(child) => walk_modify_column(visitor, child),
+        AlterTableColumnAlterationNode::AddConstraint(child) => walk_add_constraint(visitor, child),
+        AlterTableColumnAlterationNode::DropConstraint(child) => {
+            walk_drop_constraint(visitor, child)
+        }
+        AlterTableColumnAlterationNode::AddIndex(child) => walk_add_index(visitor, child),
+        AlterTableColumnAlterationNode::DropIndex(child) => walk_drop_index(visitor, child),
     }
 }

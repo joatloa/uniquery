@@ -49,3 +49,5 @@ impl From<DropView> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(DropView, crate::node::DropViewNode);

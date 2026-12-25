@@ -42,3 +42,5 @@ impl From<DropSchema> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(DropSchema, crate::node::DropSchemaNode);

@@ -8,7 +8,7 @@
 /// carrying `u32` parameters. Kysely's template literal type accepts any
 /// TypeScript `number`; this crate intentionally restricts lengths, precisions,
 /// and scales to non-negative integers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ColumnDataType {
     Varchar,
     Char,
@@ -66,4 +66,7 @@ pub enum ColumnDataType {
     TimestampN(u32),
     TimestampTzN(u32),
     VarBinaryN(u32),
+    /// A type by name, e.g. `citext`, `geometry(Point, 4326)` or `text[]`.
+    /// Only letters, digits, spaces and `_ . , ( ) [ ]` compile.
+    Custom(String),
 }

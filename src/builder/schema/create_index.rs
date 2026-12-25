@@ -1,10 +1,10 @@
 use super::shared::ident;
 use crate::{
     builder::{
-        convert::IntoColumns,
-        expr::{Expr, table},
+        convert::IntoSortKeys,
+        expr::{Expr, add_where, table},
     },
-    node::{AndNode, CreateIndexNode, OperationNode, RawNode, WhereNode},
+    node::{CreateIndexNode, OperationNode, RawNode},
 };
 
 /// Builds `CREATE INDEX`.
@@ -37,11 +37,17 @@ impl CreateIndex {
     }
 
     /// Adds index columns. Calls append.
-    pub fn columns(mut self, columns: impl IntoColumns) -> Self {
-        self.node
-            .columns
-            .get_or_insert_with(Vec::new)
-            .extend(columns.into_columns().into_iter().map(Expr::into));
+    pub fn columns(mut self, columns: impl IntoSortKeys) -> Self {
+        self.node.columns.get_or_insert_with(Vec::new).extend(
+            columns.into_sort_keys().into_iter().map(|key| {
+                let item = key.0;
+                if item.direction.is_none() && item.nulls.is_none() && item.collation.is_none() {
+                    *item.order_by
+                } else {
+                    item.into()
+                }
+            }),
+        );
         self
     }
 
@@ -73,24 +79,8 @@ impl CreateIndex {
     }
 
     /// Adds a filter condition. Repeated calls combine with `AND`.
-    pub fn where_(mut self, condition: Expr) -> Self {
-        let next = condition.0;
-
-        self.node.where_clause = Some(match self.node.where_clause.take() {
-            Some(existing) => WhereNode {
-                filter: Box::new(
-                    AndNode {
-                        left: existing.filter,
-                        right: Box::new(next),
-                    }
-                    .into(),
-                ),
-            },
-            None => WhereNode {
-                filter: Box::new(next),
-            },
-        });
-
+    pub fn where_(mut self, condition: impl Into<Expr>) -> Self {
+        add_where(&mut self.node.where_clause, condition);
         self
     }
 
@@ -105,3 +95,5 @@ impl From<CreateIndex> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(CreateIndex, crate::node::CreateIndexNode);

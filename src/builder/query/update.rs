@@ -1,9 +1,13 @@
-use super::cte::{Cte, IntoCteName, empty_with, push_cte};
+use super::{
+    cte::{Cte, IntoCteName, empty_with, push_cte},
+    join::Join,
+};
 use crate::{
     builder::{
         convert::*,
         expr::{Expr, add_where},
     },
+    compiler::{CompileError, CompiledQuery, SqlCompiler},
     node::*,
 };
 
@@ -25,6 +29,7 @@ pub struct Update {
 statement!(Update, UpdateQueryNode, "Update::table(\"a\")");
 returning!(Update, "Update::table(\"a\")");
 filtering!(Update, "Update::table(\"a\")");
+end_modifier!(Update);
 
 impl Update {
     /// Starts an `UPDATE` of a table.
@@ -37,7 +42,7 @@ impl Update {
     pub fn table(table: impl IntoTable) -> Self {
         Self {
             node: UpdateQueryNode {
-                table: Some(Box::new(table.into_table().into())),
+                table: Some(Box::new(table.into_table())),
                 from: None,
                 joins: None,
                 filter: None,
@@ -66,7 +71,7 @@ impl Update {
             .from
             .get_or_insert_with(|| FromNode { froms: Vec::new() })
             .froms
-            .extend(tables.into_tables().into_iter().map(OperationNode::from));
+            .extend(tables.into_tables());
         self
     }
 
@@ -77,12 +82,12 @@ impl Update {
     /// let query = Update::table("a").set("x", 1).set("y", col("z"));
     /// # let _ = query;
     /// ```
-    pub fn set(mut self, column: impl IntoColumn, value: impl IntoValue) -> Self {
+    pub fn set(mut self, column: impl IntoExpr, value: impl IntoValue) -> Self {
         self.node
             .updates
             .get_or_insert_with(Vec::new)
             .push(ColumnUpdateNode {
-                column: Box::new(column.into_column().into()),
+                column: Box::new(column.into_expr().into()),
                 value: Box::new(value.into_value().into()),
             });
         self

@@ -104,21 +104,6 @@ impl JSONPathBuilder {
         TraversedJSONPathBuilder { node }
     }
 
-    /// Assigns an alias to the JSON reference or path and returns an expression.
-    pub fn as_(self, alias: impl Into<String>) -> Expr {
-        let node: OperationNode = match self.node {
-            JSONPathSource::ReferenceNode(node) => node.into(),
-            JSONPathSource::Path(node) => node.into(),
-        };
-        Expr(
-            AliasNode {
-                node: Box::new(node),
-                alias: Box::new(IdentifierNode { name: alias.into() }.into()),
-            }
-            .into(),
-        )
-    }
-
     /// Consumes the builder and returns its operation node.
     pub fn build(self) -> OperationNode {
         match self.node {
@@ -159,26 +144,6 @@ impl TraversedJSONPathBuilder {
     }
 
     // ---------- Expression Modifiers
-
-    /// Assigns an alias to the expression.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let expression = builder.as_("total");
-    /// ```
-    pub fn as_(self, alias: impl Into<String>) -> Expr {
-        let node: OperationNode = match self.node {
-            JSONPathSource::ReferenceNode(node) => node.into(),
-            JSONPathSource::Path(node) => node.into(),
-        };
-        Expr(
-            AliasNode {
-                node: Box::new(node),
-                alias: Box::new(IdentifierNode { name: alias.into() }.into()),
-            }
-            .into(),
-        )
-    }
 
     // ---------- Operation Node Access
 
@@ -230,23 +195,27 @@ impl From<JSONPathBuilder> for OperationNode {
         builder.build()
     }
 }
-impl crate::builder::convert::IntoColumn for JSONPathBuilder {
-    fn into_column(self) -> Expr {
-        Expr(self.into())
+impl From<JSONPathBuilder> for Expr {
+    fn from(builder: JSONPathBuilder) -> Self {
+        Expr(builder.into())
     }
 }
+aliasing!([] JSONPathBuilder);
+expression!([] JSONPathBuilder);
 impl crate::builder::convert::IntoValue for JSONPathBuilder {
     fn into_value(self) -> Expr {
-        Expr(self.into())
+        self.into()
     }
 }
-impl crate::builder::convert::IntoColumn for TraversedJSONPathBuilder {
-    fn into_column(self) -> Expr {
-        Expr(self.into())
+impl From<TraversedJSONPathBuilder> for Expr {
+    fn from(builder: TraversedJSONPathBuilder) -> Self {
+        Expr(builder.into())
     }
 }
+aliasing!([] TraversedJSONPathBuilder);
+expression!([] TraversedJSONPathBuilder);
 impl crate::builder::convert::IntoValue for TraversedJSONPathBuilder {
     fn into_value(self) -> Expr {
-        Expr(self.into())
+        self.into()
     }
 }

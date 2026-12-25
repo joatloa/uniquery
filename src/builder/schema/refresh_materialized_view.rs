@@ -42,3 +42,8 @@ impl From<RefreshMaterializedView> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(
+    RefreshMaterializedView,
+    crate::node::RefreshMaterializedViewNode
+);

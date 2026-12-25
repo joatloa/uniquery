@@ -1,7 +1,8 @@
 use super::shared::{ident, immediate, schemable};
 use crate::node::{AddValueNode, AlterTypeNode, OperationNode, RenameValueNode};
 
-/// Builds `ALTER TYPE` operations.
+/// Starts an `ALTER TYPE`. Choose exactly one change.
+#[must_use = "choose a change"]
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlterType {
     node: AlterTypeNode,
@@ -22,14 +23,14 @@ impl AlterType {
     }
 
     /// Adds an enum value.
-    pub fn add_value(mut self, value: impl Into<String>) -> Self {
+    pub fn add_value(mut self, value: impl Into<String>) -> AlterTypeStatement {
         self.node.add_value = Some(AddValueNode {
             value: immediate(value),
             if_not_exists: None,
             neighbor_value: None,
             is_before: None,
         });
-        self
+        AlterTypeStatement { node: self.node }
     }
 
     /// Adds an enum value before the named value.
@@ -37,14 +38,14 @@ impl AlterType {
         mut self,
         value: impl Into<String>,
         neighbor: impl Into<String>,
-    ) -> Self {
+    ) -> AlterTypeStatement {
         self.node.add_value = Some(AddValueNode {
             value: immediate(value),
             if_not_exists: None,
             neighbor_value: Some(immediate(neighbor)),
             is_before: Some(true),
         });
-        self
+        AlterTypeStatement { node: self.node }
     }
 
     /// Adds an enum value after the named value.
@@ -52,34 +53,56 @@ impl AlterType {
         mut self,
         value: impl Into<String>,
         neighbor: impl Into<String>,
-    ) -> Self {
+    ) -> AlterTypeStatement {
         self.node.add_value = Some(AddValueNode {
             value: immediate(value),
             if_not_exists: None,
             neighbor_value: Some(immediate(neighbor)),
             is_before: Some(false),
         });
-        self
+        AlterTypeStatement { node: self.node }
     }
 
     /// Renames the type.
-    pub fn rename_to(mut self, name: impl Into<String>) -> Self {
+    pub fn rename_to(mut self, name: impl Into<String>) -> AlterTypeStatement {
         self.node.rename_to = Some(ident(name));
-        self
+        AlterTypeStatement { node: self.node }
     }
 
     /// Renames an enum value.
-    pub fn rename_value(mut self, old: impl Into<String>, new: impl Into<String>) -> Self {
+    pub fn rename_value(
+        mut self,
+        old: impl Into<String>,
+        new: impl Into<String>,
+    ) -> AlterTypeStatement {
         self.node.rename_value = Some(RenameValueNode {
             old_value: immediate(old),
             new_value: immediate(new),
         });
-        self
+        AlterTypeStatement { node: self.node }
     }
 
     /// Moves the type to another schema.
-    pub fn set_schema(mut self, schema: impl Into<String>) -> Self {
+    pub fn set_schema(mut self, schema: impl Into<String>) -> AlterTypeStatement {
         self.node.set_schema = Some(ident(schema));
+        AlterTypeStatement { node: self.node }
+    }
+}
+
+/// A complete `ALTER TYPE` statement.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlterTypeStatement {
+    node: AlterTypeNode,
+}
+
+impl AlterTypeStatement {
+    /// `ADD VALUE IF NOT EXISTS`. On other changes the query does not compile.
+    pub fn if_not_exists(mut self) -> Self {
+        match self.node.add_value.as_mut() {
+            Some(value) => value.if_not_exists = Some(true),
+            // An empty name, which `compile_query` rejects.
+            None => self.node.name.identifier.name.clear(),
+        }
         self
     }
 
@@ -89,8 +112,10 @@ impl AlterType {
     }
 }
 
-impl From<AlterType> for OperationNode {
-    fn from(builder: AlterType) -> Self {
+impl From<AlterTypeStatement> for OperationNode {
+    fn from(builder: AlterTypeStatement) -> Self {
         builder.node.into()
     }
 }
+
+schema_statement!(AlterTypeStatement, crate::node::AlterTypeNode);

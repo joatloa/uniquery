@@ -8,6 +8,7 @@ use std::{error, fmt};
 use redundancy::reimpl;
 
 use crate::node::{
+    FrameBound, FrameUnits,
     visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
     *,
 };
@@ -82,6 +83,7 @@ pub struct SqliteDialect {
     sql: String,
     parameters: Vec<SqlValue>,
     error: Option<String>,
+    inline_depth: usize,
 }
 
 #[derive(Default)]
@@ -89,6 +91,7 @@ pub struct MysqlDialect {
     sql: String,
     parameters: Vec<SqlValue>,
     error: Option<String>,
+    inline_depth: usize,
 }
 
 #[derive(Default)]
@@ -96,6 +99,7 @@ pub struct PostgresDialect {
     sql: String,
     parameters: Vec<SqlValue>,
     error: Option<String>,
+    inline_depth: usize,
 }
 
 fn foreign_action(action: OnModifyForeignAction) -> &'static str {
@@ -108,7 +112,42 @@ fn foreign_action(action: OnModifyForeignAction) -> &'static str {
     }
 }
 
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 // -------------------- Compiler API --------------------
+
+/// SQL that only some engines accept. A dialect that lacks one refuses to
+/// compile it instead of emitting SQL the engine would reject.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feature {
+    Returning,
+    OnConflict,
+    OnConstraint,
+    OnDuplicateKey,
+    OrIgnore,
+    OrReplace,
+    Replace,
+    DistinctOn,
+    Lateral,
+    Apply,
+    FullJoin,
+    RowLock,
+    KeyLock,
+    Merge,
+    ILike,
+    ViewMaterialized,
+    CteMaterialized,
+    CreateType,
+    Schema,
+    AlterColumnType,
+    ModifyColumn,
+    InlineIndex,
+    MutationLimit,
+    GroupsFrame,
+}
 
 /// Shared compiler behavior. Dialects keep their output buffer and parameters
 /// on the dialect value and provide the few engine-specific formatting hooks.
@@ -135,8 +174,24 @@ pub trait SqlCompiler: OperationNodeVisitor {
     fn parameters(&self) -> &[SqlValue];
     fn parameters_mut(&mut self) -> &mut Vec<SqlValue>;
     fn error_mut(&mut self) -> &mut Option<String>;
+    /// Above zero inside DDL, where bind parameters are not allowed.
+    fn inline_depth_mut(&mut self) -> &mut usize;
 
     // ----- Dialect configuration
+    /// Whether the engine accepts `feature`. Custom dialects accept everything
+    /// unless they override this.
+    fn supports(&self, _feature: Feature) -> bool {
+        true
+    }
+    fn require(&mut self, feature: Feature) {
+        if !self.supports(feature) {
+            self.set_error(format!("{feature:?} is not supported by this dialect"));
+        }
+    }
+    /// Whether expression defaults must be parenthesized.
+    fn wraps_default_expressions(&self) -> bool {
+        false
+    }
     fn left_identifier_wrapper(&self) -> &'static str {
         "\""
     }
@@ -191,6 +246,52 @@ pub trait SqlCompiler: OperationNodeVisitor {
             .replace('"', "\\\"")
     }
 
+    /// Opens a set operand that has clauses of its own. Closed by `)`.
+    fn set_operand_open(&self) -> &'static str {
+        "("
+    }
+    /// The positions of set operations that need everything before them grouped.
+    fn intersect_groups(&self, operations: &[SetOperationNode]) -> Vec<usize> {
+        (1..operations.len())
+            .filter(|&i| {
+                operations[i].operator == SetOperator::Intersect
+                    && operations[i - 1].operator != SetOperator::Intersect
+            })
+            .collect()
+    }
+    /// A binary string literal.
+    fn bytes_literal(&self, bytes: &[u8]) -> String {
+        format!("X'{}'", hex(bytes))
+    }
+
+    /// Writes `value` into the SQL text instead of binding it.
+    fn append_literal(&mut self, value: &SqlValue) {
+        let literal = match value {
+            SqlValue::Null => "NULL".to_owned(),
+            SqlValue::Bool(v) => if *v { "TRUE" } else { "FALSE" }.to_owned(),
+            SqlValue::Int(v) => v.to_string(),
+            SqlValue::Float(v) if v.is_finite() => v.to_string(),
+            SqlValue::Float(_) => return self.set_error("a literal float must be finite"),
+            SqlValue::Text(v) => format!("'{}'", self.sanitize_string_literal(v)),
+            SqlValue::Bytes(v) => self.bytes_literal(v),
+            #[cfg(feature = "decimal")]
+            SqlValue::Decimal(v) => v.to_string(),
+            #[cfg(feature = "uuid")]
+            SqlValue::Uuid(v) => format!("'{v}'"),
+            #[cfg(feature = "json")]
+            SqlValue::Json(v) => format!("'{}'", self.sanitize_string_literal(&v.to_string())),
+            #[cfg(feature = "chrono")]
+            SqlValue::Date(v) => format!("'{v}'"),
+            #[cfg(feature = "chrono")]
+            SqlValue::Time(v) => format!("'{v}'"),
+            #[cfg(feature = "chrono")]
+            SqlValue::Timestamp(v) => format!("'{v}'"),
+            #[cfg(feature = "chrono")]
+            SqlValue::TimestampTz(v) => format!("'{}'", v.format("%Y-%m-%d %H:%M:%S%.f+00:00")),
+        };
+        self.append(&literal);
+    }
+
     // ----- Shared compiler API (implemented by DefaultSqlCompiler)
     fn append(&mut self, value: &str);
     fn num_parameters(&self) -> usize;
@@ -213,6 +314,7 @@ pub trait SqlCompiler: OperationNodeVisitor {
 reimpl! {
     template DefaultCompiler {
         fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
+            if node.name.is_empty() { self.set_error("empty or invalid identifier"); }
             self.append(self.left_identifier_wrapper());
             self.append(&self.sanitize_identifier(&node.name));
             self.append(self.right_identifier_wrapper());
@@ -270,22 +372,8 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_value(&mut self, node: &ValueNode) -> VisitControl {
-            if node.immediate == Some(true) {
-                match &node.value {
-                    SqlValue::Null => self.append("NULL"),
-                    SqlValue::Bool(v) => self.append(if *v { "TRUE" } else { "FALSE" }),
-                    SqlValue::Int(v) => self.append(&v.to_string()),
-                    SqlValue::Float(v) => self.append(&v.to_string()),
-                    SqlValue::Text(v) => {
-                        self.append("'");
-                        let escaped = self.sanitize_string_literal(v);
-                        self.append(&escaped);
-                        self.append("'");
-                    }
-                    _ => {
-                        self.error = Some("immediate values support only scalar values".into());
-                    }
-                }
+            if node.immediate == Some(true) || self.inline_depth > 0 {
+                self.append_literal(&node.value);
             } else {
                 self.parameters_mut().push(node.value.clone());
                 let placeholder = self.parameter_placeholder();
@@ -305,9 +393,13 @@ reimpl! {
                 if i > 0 {
                     self.append(", ");
                 }
-                self.parameters_mut().push(value.clone());
-                let placeholder = self.parameter_placeholder();
-                self.append(&placeholder);
+                if self.inline_depth > 0 {
+                    self.append_literal(value);
+                } else {
+                    self.parameters_mut().push(value.clone());
+                    let placeholder = self.parameter_placeholder();
+                    self.append(&placeholder);
+                }
             }
             self.append(")");
             VisitControl::SkipChildren
@@ -322,7 +414,13 @@ reimpl! {
         }
         fn visit_default_value(&mut self, node: &DefaultValueNode) -> VisitControl {
             self.append("DEFAULT ");
+            let wrap = self.wraps_default_expressions()
+                && !matches!(&*node.default_value, OperationNode::ValueNode(_) | OperationNode::ParensNode(_));
+            if wrap { self.append("("); }
+            self.inline_depth += 1;
             self.emit_op(&node.default_value);
+            self.inline_depth -= 1;
+            if wrap { self.append(")"); }
             VisitControl::SkipChildren
         }
         fn visit_and(&mut self, node: &AndNode) -> VisitControl {
@@ -344,6 +442,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_operator(&mut self, node: &OperatorNode) -> VisitControl {
+            if matches!(node.operator, Operator::ILike | Operator::NotILike) { self.require(Feature::ILike); }
             self.append(&node.operator.as_str().to_ascii_uppercase());
             VisitControl::SkipChildren
         }
@@ -383,6 +482,20 @@ reimpl! {
             self.append("OVER(");
             if let Some(partition) = &node.partition_by { self.emit(partition); if node.order_by.is_some() { self.append(" "); } }
             if let Some(order) = &node.order_by { self.emit(order); }
+            if let Some(frame) = node.frame {
+                if frame.units == FrameUnits::Groups { self.require(Feature::GroupsFrame); }
+                if frame.start == FrameBound::UnboundedFollowing || frame.end == FrameBound::UnboundedPreceding { self.set_error("invalid window frame bounds"); }
+                if node.partition_by.is_some() || node.order_by.is_some() { self.append(" "); }
+                self.append(match frame.units { FrameUnits::Rows => "ROWS", FrameUnits::Range => "RANGE", FrameUnits::Groups => "GROUPS" });
+                let bound = |bound: FrameBound| match bound {
+                    FrameBound::UnboundedPreceding => "UNBOUNDED PRECEDING".to_owned(),
+                    FrameBound::Preceding(n) => format!("{n} PRECEDING"),
+                    FrameBound::CurrentRow => "CURRENT ROW".to_owned(),
+                    FrameBound::Following(n) => format!("{n} FOLLOWING"),
+                    FrameBound::UnboundedFollowing => "UNBOUNDED FOLLOWING".to_owned(),
+                };
+                self.append(&format!(" BETWEEN {} AND {}", bound(frame.start), bound(frame.end)));
+            }
             self.append(")"); VisitControl::SkipChildren
         }
         fn visit_partition_by(&mut self, node: &PartitionByNode) -> VisitControl {
@@ -438,8 +551,13 @@ reimpl! {
         // SQL follows the TypeScript compiler ordering; parent-sensitive wrapping
         // of nested query nodes needs a parent-aware walker extension.
         fn visit_select_query(&mut self, node: &SelectQueryNode) -> VisitControl {
+            if node.distinct_on.as_ref().is_some_and(|d| !d.is_empty()) { self.require(Feature::DistinctOn); }
             if let Some(explain) = &node.explain { self.emit(explain); self.append(" "); }
             if let Some(with) = &node.with { self.emit(with); self.append(" "); }
+            // `INTERSECT` binds tighter than `UNION` and `EXCEPT` outside SQLite,
+            // so the operations before it are grouped to keep call order.
+            let groups = self.intersect_groups(node.set_operations.as_deref().unwrap_or_default());
+            for _ in 0..groups.len() { self.append("("); }
             self.append("SELECT");
             if let Some(distinct_on) = &node.distinct_on { if !distinct_on.is_empty() { self.append(" "); self.append("DISTINCT ON ("); self.emit_list(distinct_on); self.append(")"); } }
             if let Some(modifiers) = &node.front_modifiers { if !modifiers.is_empty() { self.append(" "); self.emit_list_with(modifiers, " "); } }
@@ -450,7 +568,7 @@ reimpl! {
             if let Some(filter) = &node.filter { self.append(" "); self.emit(filter); }
             if let Some(group) = &node.group_by { self.append(" "); self.emit(group); }
             if let Some(having) = &node.having { self.append(" "); self.emit(having); }
-            if let Some(sets) = &node.set_operations { if !sets.is_empty() { self.append(" "); self.emit_list_with(sets, " "); } }
+            if let Some(sets) = &node.set_operations { for (index, set) in sets.iter().enumerate() { if groups.contains(&index) { self.append(")"); } self.append(" "); self.emit(set); } }
             if let Some(order) = &node.order_by { self.append(" "); self.emit(order); }
             if let Some(limit) = &node.limit { self.append(" "); self.emit(limit); }
             if let Some(offset) = &node.offset { self.append(" "); self.emit(offset); }
@@ -470,16 +588,23 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_insert_query(&mut self, node: &InsertQueryNode) -> VisitControl {
+            if node.replace == Some(true) { self.require(Feature::Replace); }
+            if let Some(action) = &node.or_action { self.require(if action.action.eq_ignore_ascii_case("ignore") { Feature::OrIgnore } else { Feature::OrReplace }); }
             if let Some(explain) = &node.explain { self.emit(explain); self.append(" "); }
             if let Some(with) = &node.with { self.emit(with); self.append(" "); }
             self.append(if node.replace == Some(true) { "REPLACE" } else { "INSERT" });
             if let Some(action) = &node.or_action { self.append(" "); self.emit(action); }
             if let Some(top) = &node.top { self.append(" "); self.emit(top); }
             if let Some(into) = &node.into { self.append(" INTO "); self.emit(into); }
-            if let Some(columns) = &node.columns { if columns.is_empty() { self.set_error("an insert column list cannot be empty"); } self.append(" ("); self.emit_list(columns); self.append(")"); }
+            if let Some(columns) = &node.columns { if columns.is_empty() { self.set_error("an insert column list cannot be empty"); }
+                if let Some(OperationNode::ValuesNode(values)) = node.values.as_deref() {
+                    let width = |item: &ValuesItemNode| match item { ValuesItemNode::ValueList(n) => n.values.len(), ValuesItemNode::PrimitiveValueList(n) => n.values.len() };
+                    if values.values.iter().any(|item| width(item) != columns.len()) { self.set_error("each inserted row needs one value per column"); }
+                } self.append(" ("); self.emit_list(columns); self.append(")"); }
             if let Some(output) = &node.output { self.append(" "); self.emit(output); }
             if let Some(values) = &node.values { self.append(" "); self.emit_op(values); }
             if node.default_values == Some(true) { self.append(" DEFAULT VALUES"); }
+            else if node.values.is_none() { self.set_error("an insert needs values, a query or default values"); }
             if let Some(conflict) = &node.on_conflict { self.append(" "); self.emit(conflict); }
             if let Some(duplicate) = &node.on_duplicate_key { self.append(" "); self.emit(duplicate); }
             if let Some(returning) = &node.returning { self.append(" "); self.emit(returning); }
@@ -487,13 +612,14 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_update_query(&mut self, node: &UpdateQueryNode) -> VisitControl {
+            if node.order_by.is_some() || node.limit.is_some() { self.require(Feature::MutationLimit); }
             if let Some(explain) = &node.explain { self.emit(explain); self.append(" "); }
             if let Some(with) = &node.with { self.emit(with); self.append(" "); }
             self.append("UPDATE ");
             if let Some(top) = &node.top { self.emit(top); self.append(" "); }
             if let Some(table) = &node.table { self.emit_op(table); self.append(" "); }
             self.append("SET ");
-            if let Some(updates) = &node.updates { self.emit_list(updates); }
+            match &node.updates { Some(updates) if !updates.is_empty() => self.emit_list(updates), _ => self.set_error("an update needs at least one assignment") }
             if let Some(output) = &node.output { self.append(" "); self.emit(output); }
             if let Some(from) = &node.from { self.append(" "); self.emit(from); }
             if let Some(joins) = &node.joins { if node.from.is_none() { self.set_error("joins in an update query require a FROM clause in the default compiler"); } else { self.append(" "); self.emit_list_with(joins, " "); } }
@@ -505,6 +631,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_delete_query(&mut self, node: &DeleteQueryNode) -> VisitControl {
+            if node.order_by.is_some() || node.limit.is_some() { self.require(Feature::MutationLimit); }
             if let Some(explain) = &node.explain { self.emit(explain); self.append(" "); }
             if let Some(with) = &node.with { self.emit(with); self.append(" "); }
             self.append("DELETE ");
@@ -536,6 +663,12 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_join(&mut self, node: &JoinNode) -> VisitControl {
+            match node.join_type {
+                JoinType::LateralInnerJoin | JoinType::LateralLeftJoin | JoinType::LateralCrossJoin => self.require(Feature::Lateral),
+                JoinType::OuterApply | JoinType::CrossApply => self.require(Feature::Apply),
+                JoinType::FullJoin => self.require(Feature::FullJoin),
+                _ => {}
+            }
             self.append(match node.join_type {
                 JoinType::InnerJoin => "INNER JOIN ", JoinType::LeftJoin => "LEFT JOIN ",
                 JoinType::RightJoin => "RIGHT JOIN ", JoinType::FullJoin => "FULL JOIN ",
@@ -599,6 +732,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_returning(&mut self, node: &ReturningNode) -> VisitControl {
+            self.require(Feature::Returning);
             if node.selections.is_empty() { self.set_error("a returning list cannot be empty"); }
             self.append("RETURNING ");
             self.emit_list(&node.selections);
@@ -618,6 +752,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_common_table_expression(&mut self, node: &CommonTableExpressionNode) -> VisitControl {
+            if node.materialized.is_some() { self.require(Feature::CteMaterialized); }
             self.emit(&node.name);
             self.append(" AS ");
             if let Some(materialized) = node.materialized {
@@ -665,11 +800,19 @@ reimpl! {
                 self.append(" ALL");
             }
             self.append(" ");
+            let compound = matches!(node.expression.as_ref(), OperationNode::SelectQueryNode(query)
+                if query.set_operations.is_some() || query.order_by.is_some() || query.limit.is_some()
+                    || query.offset.is_some() || query.fetch.is_some() || query.with.is_some()
+                    || query.end_modifiers.is_some() || query.explain.is_some());
+            if compound { let open = self.set_operand_open(); self.append(open); }
             self.emit_op(&node.expression);
+            if compound { self.append(")"); }
             VisitControl::SkipChildren
         }
         fn visit_on_conflict(&mut self, node: &OnConflictNode) -> VisitControl {
+            self.require(Feature::OnConflict); if node.constraint.is_some() { self.require(Feature::OnConstraint); }
             self.append("ON CONFLICT");
+            if node.columns.as_ref().is_some_and(|columns| columns.is_empty()) { self.set_error("an ON CONFLICT column list cannot be empty"); }
             if let Some(columns) = &node.columns { self.append(" ("); self.emit_list(columns); self.append(")"); }
             else if let Some(constraint) = &node.constraint { self.append(" ON CONSTRAINT "); self.emit(constraint); }
             else if let Some(expression) = &node.index_expression { self.append(" ("); self.emit_op(expression); self.append(")"); }
@@ -679,12 +822,18 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_on_duplicate_key(&mut self, node: &OnDuplicateKeyNode) -> VisitControl {
+            self.require(Feature::OnDuplicateKey);
             self.append("ON DUPLICATE KEY UPDATE "); self.emit_list(&node.updates); VisitControl::SkipChildren
         }
         fn visit_or_action(&mut self, node: &OrActionNode) -> VisitControl {
             self.append(&node.action.to_ascii_uppercase()); VisitControl::SkipChildren
         }
         fn visit_select_modifier(&mut self, node: &SelectModifierNode) -> VisitControl {
+            match node.modifier {
+                Some(SelectModifier::ForNoKeyUpdate | SelectModifier::ForKeyShare) => self.require(Feature::KeyLock),
+                Some(SelectModifier::ForUpdate | SelectModifier::ForShare | SelectModifier::NoWait | SelectModifier::SkipLocked) => self.require(Feature::RowLock),
+                _ => {}
+            }
             if let Some(raw) = &node.raw_modifier { self.emit_op(raw); }
             else if let Some(modifier) = node.modifier {
                 self.append(match modifier {
@@ -726,6 +875,9 @@ reimpl! {
             if node.temporary == Some(true) { self.append("TEMPORARY "); }
             self.append("TABLE "); if node.if_not_exists == Some(true) { self.append("IF NOT EXISTS "); }
             self.emit(&node.table);
+            if node.select_query.is_some() && (!node.columns.is_empty() || node.constraints.is_some() || node.indexes.is_some()) {
+                self.set_error("CREATE TABLE ... AS SELECT cannot also define columns, constraints or indexes");
+            }
             if node.select_query.is_none() {
                 self.append(" ("); let mut first = true;
                 for column in &node.columns { if !first { self.append(", "); } first = false; self.emit(column); }
@@ -768,7 +920,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_data_type(&mut self, node: &DataTypeNode) -> VisitControl {
-            let value = match node.data_type {
+            let value = match &node.data_type {
                 ColumnDataType::Varchar => "varchar", ColumnDataType::Char => "char", ColumnDataType::Text => "text",
                 ColumnDataType::Integer => "integer", ColumnDataType::Int2 => "int2", ColumnDataType::Int4 => "int4", ColumnDataType::Int8 => "int8",
                 ColumnDataType::SmallInt => "smallint", ColumnDataType::BigInt => "bigint", ColumnDataType::Boolean => "boolean",
@@ -793,6 +945,10 @@ reimpl! {
                 ColumnDataType::TimestampN(n) => { self.append(&format!("timestamp({n})")); return VisitControl::SkipChildren; },
                 ColumnDataType::TimestampTzN(n) => { self.append(&format!("timestamp({n}) with time zone")); return VisitControl::SkipChildren; },
                 ColumnDataType::VarBinaryN(n) => { self.append(&format!("varbinary({n})")); return VisitControl::SkipChildren; },
+                ColumnDataType::Custom(name) => {
+                    if name.trim().is_empty() || !name.chars().all(|c| c.is_alphanumeric() || " _.,()[]".contains(c)) { self.set_error(format!("invalid data type name {name}")); }
+                    self.append(name); return VisitControl::SkipChildren;
+                },
             };
             self.append(value); VisitControl::SkipChildren
         }
@@ -802,9 +958,9 @@ reimpl! {
             self.emit(&node.name);
             if let Some(table) = &node.table { self.append(" ON "); self.emit(table); }
             if let Some(using) = &node.using { self.append(" USING "); self.emit(using); }
-            if let Some(columns) = &node.columns { self.append(" ("); self.emit_list(columns); self.append(")"); }
+            if let Some(columns) = &node.columns { self.append(" ("); self.inline_depth += 1; self.emit_list(columns); self.inline_depth -= 1; self.append(")"); }
             if node.nulls_not_distinct == Some(true) { self.append(" NULLS NOT DISTINCT"); }
-            if let Some(where_clause) = &node.where_clause { self.append(" "); self.emit(where_clause); }
+            if let Some(where_clause) = &node.where_clause { self.append(" "); self.inline_depth += 1; self.emit(where_clause); self.inline_depth -= 1; }
             VisitControl::SkipChildren
         }
         fn visit_drop_index(&mut self, node: &DropIndexNode) -> VisitControl {
@@ -850,13 +1006,19 @@ reimpl! {
                 self.append(" ");
             }
             self.append("CHECK (");
+            self.inline_depth += 1;
             self.emit_op(&node.expression);
+            self.inline_depth -= 1;
             self.append(")");
             VisitControl::SkipChildren
         }
         fn visit_foreign_key_constraint(&mut self, node: &ForeignKeyConstraintNode) -> VisitControl {
             if let Some(name) = &node.name { self.append("CONSTRAINT "); self.emit(name); self.append(" "); }
-            self.append("FOREIGN KEY ("); self.emit_list(&node.columns); self.append(") "); self.emit(&node.references);
+            self.append("FOREIGN KEY ("); self.emit_list(&node.columns); self.append(") ");
+            let mut references = node.references.clone();
+            if node.on_delete.is_some() { references.on_delete = None; }
+            if node.on_update.is_some() { references.on_update = None; }
+            self.emit(&references);
             if let Some(action) = node.on_delete { self.append(" ON DELETE "); self.append(foreign_action(action)); }
             if let Some(action) = node.on_update { self.append(" ON UPDATE "); self.append(foreign_action(action)); }
             if let Some(deferrable) = node.deferrable { self.append(if deferrable { " DEFERRABLE" } else { " NOT DEFERRABLE" }); }
@@ -913,13 +1075,15 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_merge_query(&mut self, node: &MergeQueryNode) -> VisitControl {
+            self.require(Feature::Merge);
             if let Some(explain) = &node.explain { self.emit(explain); self.append(" "); }
             if let Some(with) = &node.with { self.emit(with); self.append(" "); }
             self.append("MERGE ");
             if let Some(top) = &node.top { self.emit(top); self.append(" "); }
             self.append("INTO ");
             match &node.into { MergeTargetNode::Table(table) => self.emit(table), MergeTargetNode::Alias(alias) => self.emit(alias) }
-            if let Some(using) = &node.using { self.append(" "); self.emit(using); }
+            match &node.using { Some(using) => { self.append(" "); self.emit(using); } None => self.set_error("a merge needs a USING source") }
+            if node.whens.as_ref().is_none_or(|whens| whens.is_empty()) { self.set_error("a merge needs at least one WHEN branch"); }
             if let Some(whens) = &node.whens { for when in whens { self.append(" "); self.emit(when); } }
             if let Some(returning) = &node.returning { self.append(" "); self.emit(returning); }
             if let Some(output) = &node.output { self.append(" "); self.emit(output); }
@@ -954,6 +1118,7 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_add_index(&mut self, node: &AddIndexNode) -> VisitControl {
+            self.require(Feature::InlineIndex);
             if node.unique == Some(true) { self.append("UNIQUE "); }
             self.append("INDEX ");
             if node.if_not_exists == Some(true) { self.append("IF NOT EXISTS "); }
@@ -963,12 +1128,14 @@ reimpl! {
             VisitControl::SkipChildren
         }
         fn visit_create_schema(&mut self, node: &CreateSchemaNode) -> VisitControl {
+            self.require(Feature::Schema);
             self.append("CREATE SCHEMA ");
             if node.if_not_exists == Some(true) { self.append("IF NOT EXISTS "); }
             self.emit(&node.schema);
             VisitControl::SkipChildren
         }
         fn visit_drop_schema(&mut self, node: &DropSchemaNode) -> VisitControl {
+            self.require(Feature::Schema);
             self.append("DROP SCHEMA ");
             if node.if_exists == Some(true) { self.append("IF EXISTS "); }
             self.emit(&node.schema);
@@ -977,40 +1144,63 @@ reimpl! {
         }
         fn visit_alter_table(&mut self, node: &AlterTableNode) -> VisitControl {
             self.append("ALTER TABLE "); self.emit(&node.table); self.append(" ");
+            let alterations = node.column_alterations.as_deref().unwrap_or_default();
+            let actions = alterations.len();
+            let standalone = [node.rename_to.is_some(), node.set_schema.is_some(), node.rename_constraint.is_some()]
+                .into_iter().filter(|present| *present).count();
+            if actions + standalone == 0 { self.set_error("ALTER TABLE needs at least one change"); }
+            if standalone > 1 || (standalone == 1 && actions > 0) {
+                self.set_error("renaming or moving cannot be combined with other ALTER TABLE changes");
+            }
             if let Some(rename_to) = &node.rename_to { self.append("RENAME TO "); self.emit(rename_to); }
             if let Some(schema) = &node.set_schema { self.append("SET SCHEMA "); self.emit(schema); }
-            if let Some(add) = &node.add_constraint { self.emit(add); }
-            if let Some(drop) = &node.drop_constraint { self.emit(drop); }
             if let Some(rename) = &node.rename_constraint { self.emit(rename); }
-            if let Some(alterations) = &node.column_alterations {
-                for (index, alteration) in alterations.iter().enumerate() {
-                    if index > 0 { self.append(", "); }
-                    match alteration {
-                        AlterTableColumnAlterationNode::RenameColumn(value) => self.emit(value),
-                        AlterTableColumnAlterationNode::AddColumn(value) => self.emit(value),
-                        AlterTableColumnAlterationNode::DropColumn(value) => self.emit(value),
-                        AlterTableColumnAlterationNode::AlterColumn(value) => self.emit(value),
-                        AlterTableColumnAlterationNode::ModifyColumn(value) => self.emit(value),
-                    }
+            let mut separator = "";
+            for alteration in alterations {
+                self.append(separator); separator = ", ";
+                match alteration {
+                    AlterTableColumnAlterationNode::RenameColumn(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::AddColumn(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::DropColumn(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::AlterColumn(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::ModifyColumn(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::AddConstraint(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::DropConstraint(value) => self.emit(value),
+                    AlterTableColumnAlterationNode::AddIndex(value) => { self.append("ADD "); self.emit(value); }
+                    AlterTableColumnAlterationNode::DropIndex(value) => self.emit(value),
                 }
             }
-            if let Some(add) = &node.add_index { self.append("ADD "); self.emit(add); }
-            if let Some(drop) = &node.drop_index { self.emit(drop); }
             VisitControl::SkipChildren
         }
         fn visit_modify_column(&mut self, node: &ModifyColumnNode) -> VisitControl {
+            self.require(Feature::ModifyColumn);
             self.append("MODIFY COLUMN "); self.emit(&node.column); VisitControl::SkipChildren
         }
         fn visit_rename_column(&mut self, node: &RenameColumnNode) -> VisitControl {
             self.append("RENAME COLUMN "); self.emit(&node.column); self.append(" TO "); self.emit(&node.rename_to); VisitControl::SkipChildren
         }
         fn visit_alter_column(&mut self, node: &AlterColumnNode) -> VisitControl {
-            self.append("ALTER COLUMN "); self.emit(&node.column); self.append(" ");
-            if let Some(data_type) = &node.data_type { if self.announces_new_column_data_type() { self.append("TYPE "); } self.emit_op(data_type); if let Some(expression) = &node.data_type_expression { self.append(" USING "); self.emit(expression); } }
-            if let Some(default) = &node.set_default { self.append("SET DEFAULT "); self.emit_op(default); }
-            if node.drop_default { self.append("DROP DEFAULT"); }
-            if node.set_not_null { self.append("SET NOT NULL"); }
-            if node.drop_not_null { self.append("DROP NOT NULL"); }
+            if node.data_type.is_some() || node.set_not_null || node.drop_not_null { self.require(Feature::AlterColumnType); }
+            // Each change is its own `ALTER COLUMN` action.
+            let mut separator = "";
+            macro_rules! action {
+                () => {{
+                    self.append(separator);
+                    separator = ", ";
+                    self.append("ALTER COLUMN "); self.emit(&node.column); self.append(" ");
+                }};
+            }
+            if let Some(data_type) = &node.data_type {
+                action!();
+                if self.announces_new_column_data_type() { self.append("TYPE "); }
+                self.emit_op(data_type);
+                if let Some(expression) = &node.data_type_expression { self.append(" USING "); self.inline_depth += 1; self.emit(expression); self.inline_depth -= 1; }
+            }
+            if let Some(default) = &node.set_default { action!(); self.append("SET DEFAULT "); self.inline_depth += 1; self.emit_op(default); self.inline_depth -= 1; }
+            if node.drop_default { action!(); self.append("DROP DEFAULT"); }
+            if node.set_not_null { action!(); self.append("SET NOT NULL"); }
+            if node.drop_not_null { action!(); self.append("DROP NOT NULL"); }
+            if separator.is_empty() { self.set_error("ALTER COLUMN needs at least one change"); }
             VisitControl::SkipChildren
         }
         fn visit_add_constraint(&mut self, node: &AddConstraintNode) -> VisitControl {
@@ -1033,6 +1223,7 @@ reimpl! {
             self.append("RENAME CONSTRAINT "); self.emit(&node.old_name); self.append(" TO "); self.emit(&node.new_name); VisitControl::SkipChildren
         }
         fn visit_create_view(&mut self, node: &CreateViewNode) -> VisitControl {
+            if node.materialized == Some(true) { self.require(Feature::ViewMaterialized); }
             self.append("CREATE ");
             if node.or_replace == Some(true) { self.append("OR REPLACE "); }
             if node.materialized == Some(true) { self.append("MATERIALIZED "); }
@@ -1040,14 +1231,16 @@ reimpl! {
             self.append("VIEW "); if node.if_not_exists == Some(true) { self.append("IF NOT EXISTS "); }
             self.emit(&node.name); self.append(" ");
             if let Some(columns) = &node.columns { self.append("("); self.emit_list(columns); self.append(") "); }
-            if let Some(query) = &node.as_query { self.append("AS "); match query { CreateViewAsNode::SelectQuery(value) => self.emit(value), CreateViewAsNode::Raw(value) => self.emit(value) }; }
+            if let Some(query) = &node.as_query { self.append("AS "); self.inline_depth += 1; match query { CreateViewAsNode::SelectQuery(value) => self.emit(value), CreateViewAsNode::Raw(value) => self.emit(value) }; self.inline_depth -= 1; }
             VisitControl::SkipChildren
         }
         fn visit_refresh_materialized_view(&mut self, node: &RefreshMaterializedViewNode) -> VisitControl {
+            self.require(Feature::ViewMaterialized);
             self.append("REFRESH MATERIALIZED VIEW "); if node.concurrently == Some(true) { self.append("CONCURRENTLY "); }
             self.emit(&node.name); self.append(if node.with_no_data == Some(true) { " WITH NO DATA" } else { " WITH DATA" }); VisitControl::SkipChildren
         }
         fn visit_drop_view(&mut self, node: &DropViewNode) -> VisitControl {
+            if node.materialized == Some(true) { self.require(Feature::ViewMaterialized); }
             self.append("DROP "); if node.materialized == Some(true) { self.append("MATERIALIZED "); }
             self.append("VIEW "); if node.if_exists == Some(true) { self.append("IF EXISTS "); }
             self.emit(&node.name); if node.cascade == Some(true) { self.append(" CASCADE"); } VisitControl::SkipChildren
@@ -1056,20 +1249,23 @@ reimpl! {
             self.append("GENERATED "); if node.always == Some(true) { self.append("ALWAYS "); }
             if node.by_default == Some(true) { self.append("BY DEFAULT "); } self.append("AS ");
             if node.identity == Some(true) { self.append("IDENTITY"); }
-            if let Some(expression) = &node.expression { self.append("("); self.emit_op(expression); self.append(")"); }
+            if let Some(expression) = &node.expression { self.append("("); self.inline_depth += 1; self.emit_op(expression); self.inline_depth -= 1; self.append(")"); }
             if node.stored == Some(true) { self.append(" STORED"); } VisitControl::SkipChildren
         }
         fn visit_create_type(&mut self, node: &CreateTypeNode) -> VisitControl {
+            self.require(Feature::CreateType);
             self.append("CREATE TYPE "); self.emit(&node.name);
             if let Some(values) = &node.enum_values { self.append(" AS ENUM "); self.emit(values); }
             VisitControl::SkipChildren
         }
         fn visit_drop_type(&mut self, node: &DropTypeNode) -> VisitControl {
+            self.require(Feature::CreateType);
             self.append("DROP TYPE "); if node.if_exists == Some(true) { self.append("IF EXISTS "); }
             self.emit(&node.name); if let Some(names) = &node.additional_names { if !names.is_empty() { self.append(", "); self.emit_list(names); } }
             if node.cascade == Some(true) { self.append(" CASCADE"); } VisitControl::SkipChildren
         }
         fn visit_alter_type(&mut self, node: &AlterTypeNode) -> VisitControl {
+            self.require(Feature::CreateType);
             self.append("ALTER TYPE "); self.emit(&node.name); self.append(" ");
             if let Some(value) = &node.add_value { self.emit(value); }
             else if let Some(value) = &node.rename_to { self.append("RENAME TO "); self.emit(value); }
@@ -1121,6 +1317,9 @@ reimpl! {
         fn error_mut(&mut self) -> &mut Option<String> {
             &mut self.error
         }
+        fn inline_depth_mut(&mut self) -> &mut usize {
+            &mut self.inline_depth
+        }
 
         fn append(&mut self, value: &str) {
             self.sql.push_str(value);
@@ -1161,6 +1360,10 @@ reimpl! {
     }
 
     impl SqlCompiler for SqliteDialect using DefaultSqlCompiler {
+        fn supports(&self, feature: Feature) -> bool {
+            !matches!(feature, Feature::OnConstraint | Feature::OnDuplicateKey | Feature::DistinctOn | Feature::Lateral | Feature::Apply | Feature::RowLock | Feature::KeyLock | Feature::Merge | Feature::ILike | Feature::ViewMaterialized | Feature::CreateType | Feature::Schema | Feature::AlterColumnType | Feature::ModifyColumn | Feature::InlineIndex)
+        }
+        fn wraps_default_expressions(&self) -> bool { true }
         fn left_identifier_wrapper(&self) -> &'static str { "\"" }
         fn right_identifier_wrapper(&self) -> &'static str { "\"" }
         fn parameter_placeholder(&self) -> String { "?".into() }
@@ -1168,9 +1371,15 @@ reimpl! {
         fn default_insert_value(&self) -> &'static str { "NULL" }
         fn left_explain_options_wrapper(&self) -> &'static str { "" }
         fn right_explain_options_wrapper(&self) -> &'static str { "" }
+        fn set_operand_open(&self) -> &'static str { "SELECT * FROM (" }
+        fn intersect_groups(&self, _operations: &[SetOperationNode]) -> Vec<usize> { Vec::new() }
     }
 
     impl SqlCompiler for MysqlDialect using DefaultSqlCompiler {
+        fn supports(&self, feature: Feature) -> bool {
+            !matches!(feature, Feature::Returning | Feature::OnConflict | Feature::OnConstraint | Feature::OrReplace | Feature::DistinctOn | Feature::Apply | Feature::FullJoin | Feature::KeyLock | Feature::Merge | Feature::ILike | Feature::ViewMaterialized | Feature::CteMaterialized | Feature::CreateType | Feature::GroupsFrame)
+        }
+        fn wraps_default_expressions(&self) -> bool { true }
         fn left_identifier_wrapper(&self) -> &'static str { "`" }
         fn right_identifier_wrapper(&self) -> &'static str { "`" }
         fn parameter_placeholder(&self) -> String { "?".into() }
@@ -1181,7 +1390,12 @@ reimpl! {
         fn sanitize_string_literal(&self, value: &str) -> String { value.replace('\\', "\\\\").replace('\'', "''") }
     }
 
-    impl SqlCompiler for PostgresDialect using DefaultSqlCompiler {}
+    impl SqlCompiler for PostgresDialect using DefaultSqlCompiler {
+        fn supports(&self, feature: Feature) -> bool {
+            !matches!(feature, Feature::OnDuplicateKey | Feature::OrIgnore | Feature::OrReplace | Feature::Replace | Feature::Apply | Feature::ModifyColumn | Feature::InlineIndex | Feature::MutationLimit)
+        }
+        fn bytes_literal(&self, bytes: &[u8]) -> String { format!("'\\x{}'", hex(bytes)) }
+    }
 
     impl OperationNodeVisitor for SqliteDialect using DefaultCompiler {
         fn visit_default_insert_value(&mut self, _node: &DefaultInsertValueNode) -> VisitControl {
@@ -1204,9 +1418,9 @@ reimpl! {
             self.emit(&node.name);
             if let Some(using) = &node.using { self.append(" USING "); self.emit(using); }
             if let Some(table) = &node.table { self.append(" ON "); self.emit(table); }
-            if let Some(columns) = &node.columns { self.append(" ("); self.emit_list(columns); self.append(")"); }
+            if let Some(columns) = &node.columns { self.append(" ("); self.inline_depth += 1; self.emit_list(columns); self.inline_depth -= 1; self.append(")"); }
             if node.nulls_not_distinct == Some(true) { self.append(" NULLS NOT DISTINCT"); }
-            if let Some(where_clause) = &node.where_clause { self.append(" "); self.emit(where_clause); }
+            if let Some(where_clause) = &node.where_clause { self.append(" "); self.inline_depth += 1; self.emit(where_clause); self.inline_depth -= 1; }
             VisitControl::SkipChildren
         }
     }

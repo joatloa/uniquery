@@ -1,9 +1,13 @@
-use super::cte::{Cte, IntoCteName, empty_with, push_cte};
+use super::{
+    cte::{Cte, IntoCteName, empty_with, push_cte},
+    join::Join,
+};
 use crate::{
     builder::{
         convert::*,
         expr::{Expr, add_where},
     },
+    compiler::{CompileError, CompiledQuery, SqlCompiler},
     node::*,
 };
 
@@ -22,6 +26,7 @@ pub struct Delete {
 statement!(Delete, DeleteQueryNode, "Delete::from(\"a\")");
 returning!(Delete, "Delete::from(\"a\")");
 filtering!(Delete, "Delete::from(\"a\")");
+end_modifier!(Delete);
 
 impl Delete {
     /// Starts a `DELETE FROM` a table.
@@ -35,7 +40,7 @@ impl Delete {
         Self {
             node: DeleteQueryNode {
                 from: FromNode {
-                    froms: vec![table.into_table().into()],
+                    froms: vec![table.into_table()],
                 },
                 using: None,
                 joins: None,
@@ -59,12 +64,18 @@ impl Delete {
     /// let query = Delete::from("a").using("b").where_(col("a.id").eq(col("b.id")));
     /// # let _ = query;
     /// ```
+    /// Adds another table to `FROM`, for MySQL multi-table deletes.
+    pub fn and_from(mut self, table: impl IntoTable) -> Self {
+        self.node.from.froms.push(table.into_table());
+        self
+    }
+
     pub fn using(mut self, tables: impl IntoTables) -> Self {
         self.node
             .using
             .get_or_insert_with(|| UsingNode { tables: Vec::new() })
             .tables
-            .extend(tables.into_tables().into_iter().map(OperationNode::from));
+            .extend(tables.into_tables());
         self
     }
 }

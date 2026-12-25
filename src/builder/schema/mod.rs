@@ -1,9 +1,12 @@
 //! Builders for schema-management operations.
 
+#[macro_use]
 mod shared;
 
 mod alter_table;
 mod alter_type;
+mod column;
+mod constraint;
 mod create_index;
 mod create_schema;
 mod create_table;
@@ -16,8 +19,10 @@ mod drop_type;
 mod drop_view;
 mod refresh_materialized_view;
 
-pub use alter_table::AlterTable;
-pub use alter_type::AlterType;
+pub use alter_table::{AlterColumn, AlterTable, DropConstraint};
+pub use alter_type::{AlterType, AlterTypeStatement};
+pub use column::Column;
+pub use constraint::{Constraint, Reference};
 pub use create_index::CreateIndex;
 pub use create_schema::CreateSchema;
 pub use create_table::CreateTable;

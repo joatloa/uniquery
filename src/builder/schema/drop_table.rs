@@ -51,3 +51,5 @@ impl From<DropTable> for OperationNode {
         builder.node.into()
     }
 }
+
+schema_statement!(DropTable, crate::node::DropTableNode);

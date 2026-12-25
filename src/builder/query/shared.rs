@@ -37,11 +37,25 @@ macro_rules! statement {
             ///
             #[doc = example!($new, ".explain()")]
             pub fn explain(mut self) -> Self {
-                self.node.explain = Some(ExplainNode {
+                self.node.explain.get_or_insert_with(|| ExplainNode {
                     format: None,
                     options: None,
                 });
                 self
+            }
+
+            /// `EXPLAIN` with an output format. Combines with `explain_analyze`.
+            pub fn explain_format(mut self, format: ExplainFormat) -> Self {
+                self = self.explain();
+                if let Some(explain) = self.node.explain.as_mut() {
+                    explain.format = Some(format);
+                }
+                self
+            }
+
+            /// Compiles the statement for a dialect, e.g. `.compile::<PostgresDialect>()`.
+            pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
+                D::compile_query(&self.node.clone().into())
             }
 
             /// `EXPLAIN ANALYZE`, which runs the statement. Replaces an earlier
@@ -53,10 +67,10 @@ macro_rules! statement {
                     sql_fragments: vec!["ANALYZE".into()],
                     parameters: Vec::new(),
                 };
-                self.node.explain = Some(ExplainNode {
-                    format: None,
-                    options: Some(Box::new(analyze.into())),
-                });
+                self = self.explain();
+                if let Some(explain) = self.node.explain.as_mut() {
+                    explain.options = Some(Box::new(analyze.into()));
+                }
                 self
             }
 
@@ -94,9 +108,35 @@ macro_rules! statement {
             }
         }
 
+        /// Re-enters the builder from a node, to inspect or extend it.
+        impl From<$node> for $ty {
+            fn from(node: $node) -> Self {
+                Self { node }
+            }
+        }
+
         impl From<$ty> for Cte {
             fn from(builder: $ty) -> Self {
                 Cte::new(builder.node.into())
+            }
+        }
+    };
+}
+
+macro_rules! end_modifier {
+    ($ty:ident) => {
+        impl $ty {
+            /// Appends raw SQL at the end of the statement. Never pass user input.
+            pub fn modifier(mut self, sql: impl Into<String>) -> Self {
+                let raw = RawNode {
+                    sql_fragments: vec![sql.into()],
+                    parameters: Vec::new(),
+                };
+                self.node
+                    .end_modifiers
+                    .get_or_insert_with(Vec::new)
+                    .push(raw.into());
+                self
             }
         }
     };
@@ -108,19 +148,14 @@ macro_rules! returning {
             /// `RETURNING`. Appends. Not supported by MySQL.
             ///
             #[doc = example!($new, ".returning((\"id\", col(\"name\").as_(\"n\")))")]
-            pub fn returning(mut self, selections: impl IntoColumns) -> Self {
+            pub fn returning(mut self, selections: impl IntoSelections) -> Self {
                 self.node
                     .returning
                     .get_or_insert_with(|| ReturningNode {
                         selections: Vec::new(),
                     })
                     .selections
-                    .extend(
-                        selections
-                            .into_columns()
-                            .into_iter()
-                            .map(Expr::into_selection),
-                    );
+                    .extend(selections.into_selections());
                 self
             }
         }
@@ -133,12 +168,12 @@ macro_rules! join {
             #[doc = $doc]
             ///
             #[doc = example!($new, $call)]
-            pub fn $name(mut self, table: impl IntoTable, on: Expr) -> Self {
+            pub fn $name(mut self, table: impl IntoTable, on: impl Into<Expr>) -> Self {
                 self.node.joins.get_or_insert_with(Vec::new).push(JoinNode {
                     join_type: JoinType::$kind,
-                    table: Box::new(table.into_table().into()),
+                    table: Box::new(table.into_table()),
                     on: Some(OnNode {
-                        on: Box::new(on.into()),
+                        on: Box::new(on.into().into()),
                     }),
                 });
                 self
@@ -154,7 +189,7 @@ macro_rules! filtering {
             /// Filters rows. Repeated calls join with `AND`.
             ///
             #[doc = example!($new, ".where_(col(\"a\").eq(1))")]
-            pub fn where_(mut self, condition: Expr) -> Self {
+            pub fn where_(mut self, condition: impl Into<Expr>) -> Self {
                 add_where(&mut self.node.filter, condition);
                 self
             }
@@ -163,17 +198,12 @@ macro_rules! filtering {
             /// some SQLite builds accept it.
             ///
             #[doc = example!($new, ".order_by((col(\"a\").desc(), \"b\"))")]
-            pub fn order_by(mut self, items: impl IntoColumns) -> Self {
+            pub fn order_by(mut self, items: impl IntoSortKeys) -> Self {
                 self.node
                     .order_by
                     .get_or_insert_with(|| OrderByNode { items: Vec::new() })
                     .items
-                    .extend(
-                        items
-                            .into_columns()
-                            .into_iter()
-                            .map(Expr::into_order_by_item),
-                    );
+                    .extend(items.into_sort_keys().into_iter().map(|key| key.0));
                 self
             }
 
@@ -195,10 +225,36 @@ macro_rules! filtering {
             pub fn cross_join(mut self, table: impl IntoTable) -> Self {
                 self.node.joins.get_or_insert_with(Vec::new).push(JoinNode {
                     join_type: JoinType::CrossJoin,
-                    table: Box::new(table.into_table().into()),
+                    table: Box::new(table.into_table()),
                     on: None,
                 });
                 self
+            }
+        }
+
+        impl $ty {
+            /// Appends a [`Join`](crate::builder::Join) built elsewhere.
+            pub fn join(mut self, join: Join) -> Self {
+                self.node
+                    .joins
+                    .get_or_insert_with(Vec::new)
+                    .push(join.into());
+                self
+            }
+
+            /// `INNER JOIN LATERAL`. Not supported by SQLite.
+            pub fn inner_join_lateral(self, table: impl IntoTable, on: impl Into<Expr>) -> Self {
+                self.join(Join::inner_lateral(table, on))
+            }
+
+            /// `LEFT JOIN LATERAL`. Use `lit(true)` for an unconditional join.
+            pub fn left_join_lateral(self, table: impl IntoTable, on: impl Into<Expr>) -> Self {
+                self.join(Join::left_lateral(table, on))
+            }
+
+            /// `CROSS JOIN LATERAL`. Not supported by SQLite.
+            pub fn cross_join_lateral(self, table: impl IntoTable) -> Self {
+                self.join(Join::cross_lateral(table))
             }
         }
 

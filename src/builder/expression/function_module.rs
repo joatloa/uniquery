@@ -1,6 +1,6 @@
-use super::AggregateFunctionBuilder;
+use super::{AggregateFunctionBuilder, OverBuilder};
 use crate::{
-    builder::{convert::IntoColumns, expr::Expr},
+    builder::{convert::IntoExprs, expr::Expr},
     node::*,
 };
 
@@ -13,11 +13,11 @@ use crate::{
 ///     .build();
 /// # let _ = query;
 /// ```
-pub fn function(name: impl Into<String>, args: impl IntoColumns) -> Expr {
+pub fn function(name: impl Into<String>, args: impl IntoExprs) -> Expr {
     Expr(
         FunctionNode {
             func: name.into(),
-            arguments: args.into_columns().into_iter().map(Into::into).collect(),
+            arguments: args.into_exprs().into_iter().map(Into::into).collect(),
         }
         .into(),
     )
@@ -30,10 +30,10 @@ pub fn function(name: impl Into<String>, args: impl IntoColumns) -> Expr {
 /// let query = Select::from("orders").select(agg("string_agg", ("name", val(","))).as_("names")).build();
 /// # let _ = query;
 /// ```
-pub fn agg(name: impl Into<String>, args: impl IntoColumns) -> AggregateFunctionBuilder {
+pub fn agg(name: impl Into<String>, args: impl IntoExprs) -> AggregateFunctionBuilder {
     AggregateFunctionBuilder::new(AggregateFunctionNode {
         func: name.into(),
-        aggregated: args.into_columns().into_iter().map(Into::into).collect(),
+        aggregated: args.into_exprs().into_iter().map(Into::into).collect(),
         distinct: None,
         order_by: None,
         within_group: None,
@@ -49,7 +49,7 @@ pub fn agg(name: impl Into<String>, args: impl IntoColumns) -> AggregateFunction
 /// let query = Select::from("orders").select(avg("total").as_("average")).build();
 /// # let _ = query;
 /// ```
-pub fn avg(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn avg(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("avg", expr)
 }
 
@@ -60,7 +60,7 @@ pub fn avg(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionB
 /// let fallback = coalesce((col("nickname"), val("anonymous")));
 /// # let _ = fallback;
 /// ```
-pub fn coalesce(args: impl IntoColumns) -> Expr {
+pub fn coalesce(args: impl IntoExprs) -> Expr {
     function("coalesce", args)
 }
 
@@ -71,7 +71,7 @@ pub fn coalesce(args: impl IntoColumns) -> Expr {
 /// let query = Select::from("users").select(count("id").as_("user_count")).build();
 /// # let _ = query;
 /// ```
-pub fn count(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn count(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("count", expr)
 }
 
@@ -85,37 +85,51 @@ pub fn count(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctio
 pub fn count_all() -> AggregateFunctionBuilder {
     agg(
         "count",
-        Expr(
-            ReferenceNode {
-                column: ReferenceColumnNode::SelectAll(SelectAllNode),
-                table: None,
-            }
-            .into(),
-        ),
+        Expr::from(OperationNode::from(ReferenceNode {
+            column: ReferenceColumnNode::SelectAll(SelectAllNode),
+            table: None,
+        })),
     )
 }
 
 /// Creates a `MAX` aggregate expression.
-pub fn max(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn max(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("max", expr)
 }
 /// Creates a `MIN` aggregate expression.
-pub fn min(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn min(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("min", expr)
 }
 /// Creates a `SUM` aggregate expression.
-pub fn sum(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn sum(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("sum", expr)
 }
 /// Creates an `ANY` function expression.
-pub fn any(expr: impl crate::builder::convert::IntoColumn) -> Expr {
+pub fn any(expr: impl crate::builder::convert::IntoExpr) -> Expr {
     function("any", expr)
 }
 /// Creates a `JSON_AGG` aggregate expression.
-pub fn json_agg(expr: impl crate::builder::convert::IntoColumn) -> AggregateFunctionBuilder {
+pub fn json_agg(expr: impl crate::builder::convert::IntoExpr) -> AggregateFunctionBuilder {
     agg("json_agg", expr)
 }
 /// Creates a `TO_JSON` function expression.
-pub fn to_json(expr: impl crate::builder::convert::IntoColumn) -> Expr {
+pub fn to_json(expr: impl crate::builder::convert::IntoExpr) -> Expr {
     function("to_json", expr)
+}
+
+/// An empty window specification, to pass to `over`.
+pub fn window() -> OverBuilder {
+    OverBuilder::default()
+}
+
+pub fn row_number() -> AggregateFunctionBuilder {
+    agg("row_number", ())
+}
+
+pub fn rank() -> AggregateFunctionBuilder {
+    agg("rank", ())
+}
+
+pub fn dense_rank() -> AggregateFunctionBuilder {
+    agg("dense_rank", ())
 }
