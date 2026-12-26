@@ -4,6 +4,24 @@ A type-safe SQL query builder and compiler for Rust.
 
 Uniquery constructs SQL queries as inspectable operation nodes and compiles them to parameterized SQL for SQLite, MySQL, and PostgreSQL. Database connections and execution are handled by your database driver.
 
+## Table of contents
+
+- [Features](#features)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Query examples](#query-examples)
+  - [SELECT](#select)
+  - [INSERT](#insert)
+  - [UPDATE and DELETE](#update-and-delete)
+  - [Schema management](#schema-management)
+  - [Joins, windows and compiling](#joins-windows-and-compiling)
+  - [Changing tables](#changing-tables)
+  - [Dialect differences](#dialect-differences)
+  - [Values versus column references](#values-versus-column-references)
+- [Performance and benchmarks](#performance-and-benchmarks)
+  - [Results](#results)
+- [License](#license)
+
 ## Features
 
 - Fluent query and schema-management builders, including `CreateTable`, `AlterTable`, and `DropTable`.
@@ -113,7 +131,6 @@ let table = CreateTable::new("app.sessions")
     .on_commit(OnCommitAction::PreserveRows)
     .build();
 let drop = DropTable::new("app.sessions").if_exists().cascade().build();
-# let _ = (schema, table, drop);
 ```
 
 The crate also provides `CreateIndex`, `DropIndex`, `CreateView`, `DropView`,
@@ -135,9 +152,7 @@ let query = Select::from("posts")
             .as_("n"),
     ))
     .join(authors);
-let compiled = query.compile::<PostgresDialect>()?;
-# let _ = compiled;
-# Ok::<(), uniquery::compiler::CompileError>(())
+let compiled = query.compile::<PostgresDialect>();
 ```
 
 ### Changing tables
@@ -149,7 +164,6 @@ use uniquery::node::ColumnDataType;
 let query = AlterTable::new("users")
     .add_column(Column::new("age", ColumnDataType::Integer).default(0))
     .add_constraint(Constraint::check(col("age").gte(0)).name("age_ok"));
-# let _ = query;
 ```
 
 ### Dialect differences
@@ -163,7 +177,8 @@ represented faithfully. Test your queries against the database you use.
 
 ### Values versus column references
 
-A bare string passed to a value position is bound as a parameter. Use `col()` when the string represents a column reference and `val()` to make a string value explicit.
+A bare string passed to a value position is bound as a parameter. Use `col()` 
+when the string represents a column reference and `val()` to make a string value explicit.
 
 ```rust
 use uniquery::{Select, col, val};
@@ -178,29 +193,46 @@ For the complete API, see the Rust documentation, including the builder, express
 
 ## Performance and benchmarks
 
-Criterion benchmarks compare Uniquery with SeaQuery 1.0 on PostgreSQL, using one complex example per statement. Twelve are compared: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`, `DROP INDEX`, `CREATE TYPE`, `ALTER TYPE` and `DROP TYPE`. `MERGE`, `CREATE VIEW`, `DROP VIEW`, `REFRESH MATERIALIZED VIEW`, `CREATE SCHEMA` and `DROP SCHEMA` are measured for Uniquery only, because SeaQuery has no builders for them. Each statement is measured twice: `build` (constructing the statement) and `build_and_compile` (constructing it and producing SQL). Nothing is executed against a database, and results depend on the machine.
+Criterion benchmarks compare Uniquery with SeaQuery 1.0 on PostgreSQL, using one complex example per statement. Twelve statements are compared: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`, `DROP INDEX`, `CREATE TYPE`, `ALTER TYPE` and `DROP TYPE`. `MERGE`, `CREATE VIEW`, `DROP VIEW`, `REFRESH MATERIALIZED VIEW`, `CREATE SCHEMA` and `DROP SCHEMA` are measured for Uniquery only, because SeaQuery has no builders for them.
 
-Before measuring, each pair is checked to produce the same bound values and the same SQL, ignoring letter case, identifier quotes, parentheses, spacing and the order of a column's `DEFAULT` and `NOT NULL`. One difference in work remains: Uniquery parses dotted names such as `"u.id"` at run time, while SeaQuery is given `("u", "id")`.
+Each statement is measured twice:
 
-Run the benchmarks with:
+- `build`: constructing the statement.
+- `build_and_compile`: constructing the statement and producing SQL.
 
-```bash
-cargo bench --bench query_builders
-```
+Nothing is executed against a database. Results depend on the machine and should be treated as indicative rather than universal.
 
-To run the same-work check without timing anything:
+### Results
 
-```bash
-cargo bench --bench query_builders -- --test
-```
+The following are Criterion's estimated median times, rounded for readability.
 
-## Example
+| Statement | Uniquery build | SeaQuery build | Uniquery build + compile | SeaQuery build + compile |
+|---|---:|---:|---:|---:|
+| `SELECT` | 6.646 µs | 6.003 µs | 11.104 µs | 8.947 µs |
+| `INSERT` | 1.324 µs | 1.298 µs | 2.711 µs | 2.001 µs |
+| `UPDATE` | 1.616 µs | 1.069 µs | 2.596 µs | 1.667 µs |
+| `DELETE` | 1.224 µs | 1.109 µs | 1.864 µs | 1.920 µs |
+| `CREATE TABLE` | 1.351 µs | 1.809 µs | 2.325 µs | 2.390 µs |
+| `ALTER TABLE` | 355 ns | 533 ns | 852 ns | 708 ns |
+| `DROP TABLE` | 45 ns | 68 ns | 165 ns | 83 ns |
+| `CREATE INDEX` | 573 ns | 347 ns | 1.108 µs | 648 ns |
+| `DROP INDEX` | 48 ns | 73 ns | 174 ns | 83 ns |
+| `CREATE TYPE` | 138 ns | 141 ns | 670 ns | 376 ns |
+| `ALTER TYPE` | 81 ns | 115 ns | 352 ns | 207 ns |
+| `DROP TYPE` | 104 ns | 104 ns | 272 ns | 139 ns |
 
-The repository includes a SQLx + SQLite example:
+Uniquery-only results:
 
-```bash
-cargo run --manifest-path examples/sqlx-sqlite/Cargo.toml
-```
+| Statement | Build | Build + compile |
+|---|---:|---:|
+| `MERGE` | 2.705 µs | 3.654 µs |
+| `CREATE VIEW` | 1.040 µs | 1.738 µs |
+| `DROP VIEW` | 46 ns | 165 ns |
+| `REFRESH MATERIALIZED VIEW` | 45 ns | 167 ns |
+| `CREATE SCHEMA` | 18 ns | 91 ns |
+| `DROP SCHEMA` | 18 ns | 96 ns |
+
+Before measuring, each compared pair is checked to produce the same bound values and the same SQL, ignoring letter case, identifier quotes, parentheses, spacing and the order of a column's `DEFAULT` and `NOT NULL`. One difference in work remains: Uniquery parses dotted names such as `"u.id"` at run time, while SeaQuery is given `("u", "id")`.
 
 ## License
 
