@@ -133,9 +133,8 @@ fn recursive_and_set_queries() {
 fn joins_subqueries_locks_and_modifiers() {
     // ----- Joins and row locks
     let latest = Select::from("orders").select("total").as_("latest");
-    let query = Select::from(ids("customers").as_("c"))
+    let query = Select::from(ids("customers").distinct().as_("c"))
         .select("c.id")
-        .distinct()
         .right_join("r", col("r.id").eq(col("c.id")))
         .full_join("f", col("f.id").eq(col("c.id")))
         .left_join_lateral(latest, lit(true))
@@ -144,7 +143,7 @@ fn joins_subqueries_locks_and_modifiers() {
         .no_wait();
     assert_eq!(
         pg(query),
-        r#"SELECT DISTINCT "c"."id" FROM (SELECT "id" FROM "customers") AS "c" RIGHT JOIN "r" ON "r"."id" = "c"."id" FULL JOIN "f" ON "f"."id" = "c"."id" LEFT JOIN LATERAL (SELECT "total" FROM "orders") AS "latest" ON TRUE FOR NO KEY UPDATE OF "c" NOWAIT"#
+        r#"SELECT "c"."id" FROM (SELECT DISTINCT "id" FROM "customers") AS "c" RIGHT JOIN "r" ON "r"."id" = "c"."id" FULL JOIN "f" ON "f"."id" = "c"."id" LEFT JOIN LATERAL (SELECT "total" FROM "orders") AS "latest" ON TRUE FOR NO KEY UPDATE OF "c" NOWAIT"#
     );
 
     // ----- DISTINCT ON and FETCH
@@ -298,13 +297,18 @@ fn update_and_delete() {
 
     // ----- DELETE with USING
     let joined = Delete::from("a")
-        .using("b")
-        .where_(col("a.id").eq(col("b.id")))
-        .order_by("a.id")
-        .limit(1);
+        .using(("a", "b"))
+        .where_(col("a.id").eq(col("b.id")));
     assert_eq!(
         joined.compile::<MysqlDialect>().unwrap().sql,
-        "DELETE FROM `a` USING `b` WHERE `a`.`id` = `b`.`id` ORDER BY `a`.`id` LIMIT ?"
+        "DELETE FROM `a` USING `a`, `b` WHERE `a`.`id` = `b`.`id`"
+    );
+
+    // ----- DELETE with ORDER BY and LIMIT
+    let oldest = Delete::from("a").order_by("id").limit(1);
+    assert_eq!(
+        oldest.compile::<MysqlDialect>().unwrap().sql,
+        "DELETE FROM `a` ORDER BY `id` LIMIT ?"
     );
 }
 
@@ -434,39 +438,85 @@ fn features_an_engine_lacks_are_errors() {
 // Known gaps: each asserts what should happen and fails today.
 // Run them with `cargo test -- --ignored`.
 
-// -------------------- Known Gaps --------------------
+// -------------------- Dialect Checks --------------------
 
 #[test]
-#[ignore = "known gap: SQLite has no DELETE ... USING"]
-fn gap_sqlite_delete_using() {
+fn rejects_sqlite_delete_using() {
     assert!(fails::<SqliteDialect>(Delete::from("a").using("b")));
 }
 
 #[test]
-#[ignore = "known gap: only PostgreSQL and MySQL have EXPLAIN ANALYZE"]
-fn gap_sqlite_explain_analyze() {
+fn rejects_sqlite_explain_analyze() {
     let query = Select::from("t").select("a").explain_analyze();
     assert!(fails::<SqliteDialect>(query));
 }
 
 #[test]
-#[ignore = "known gap: SQLite and MySQL have no FETCH FIRST"]
-fn gap_fetch_first() {
+fn rejects_fetch_first() {
     let query = || Select::from("t").select("a").fetch_first(1);
     assert!(fails::<SqliteDialect>(query()));
     assert!(fails::<MysqlDialect>(query()));
 }
 
 #[test]
-#[ignore = "known gap: SQLite and MySQL need LIMIT before OFFSET"]
-fn gap_offset_without_limit() {
+fn rejects_offset_without_limit() {
     let query = || Select::from("t").select("a").offset(1);
     assert!(fails::<SqliteDialect>(query()));
     assert!(fails::<MysqlDialect>(query()));
 }
 
 #[test]
-#[ignore = "known gap: MySQL has no DEFAULT VALUES"]
-fn gap_mysql_default_values() {
+fn rejects_mysql_default_values() {
     assert!(fails::<MysqlDialect>(Insert::into("t").default_values()));
+}
+
+#[test]
+fn rejects_mysql_update_from_and_full_table_delete_using() {
+    let update = Update::table("a").from("b").set("n", 1);
+    assert!(fails::<MysqlDialect>(update));
+    assert!(fails::<MysqlDialect>(Delete::from("a").using("b")));
+    assert!(!fails::<MysqlDialect>(Delete::from("a").using(("a", "b"))));
+    assert!(fails::<PostgresDialect>(
+        Delete::from("a").and_from("b").using("c")
+    ));
+}
+
+#[test]
+fn rejects_data_changes_inside_with() {
+    let query = || Select::from("t").select("a").with("w", Delete::from("u"));
+    assert!(fails::<MysqlDialect>(query()));
+    assert!(fails::<SqliteDialect>(query()));
+    assert!(!fails::<PostgresDialect>(query()));
+}
+
+#[test]
+fn rejects_statements_that_contradict_themselves() {
+    let select = || Select::from("t").select("a");
+    assert!(fails::<PostgresDialect>(select().skip_locked()));
+    assert!(fails::<PostgresDialect>(select().limit(1).fetch_first(1)));
+    assert!(fails::<PostgresDialect>(select().distinct().for_update()));
+    let merge = Merge::into("a")
+        .using("b", col("a.id").eq(col("b.id")))
+        .when_matched()
+        .then_delete()
+        .with("w", select())
+        .with_recursive();
+    assert!(fails::<PostgresDialect>(merge));
+}
+
+#[test]
+fn rejects_mysql_expressions_it_cannot_run() {
+    let select = |expression: Expr| Select::from("t").select(expression.as_("x"));
+    assert!(fails::<MysqlDialect>(select(col("a").is_distinct_from(1))));
+    assert!(fails::<MysqlDialect>(select(cast(
+        col("a"),
+        ColumnDataType::Text
+    ))));
+    assert!(fails::<MysqlDialect>(
+        Select::from("t")
+            .select("a")
+            .order_by(col("a").nulls_last())
+    ));
+    let ids = Select::from("u").select("id").limit(1);
+    assert!(fails::<MysqlDialect>(select(col("a").in_(ids))));
 }

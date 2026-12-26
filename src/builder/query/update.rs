@@ -465,7 +465,7 @@ impl Update {
         self
     }
 
-    /// Orders the rows with `ORDER BY`. Repeated calls append. In `UPDATE` and `DELETE` only MySQL and some SQLite builds accept it.
+    /// Orders the rows with `ORDER BY`. Repeated calls append. In `UPDATE` and `DELETE` only MySQL accepts it.
     ///
     /// ### Example
     ///
@@ -490,7 +490,7 @@ impl Update {
         self
     }
 
-    /// Caps the number of rows with `LIMIT`. Replaces an earlier limit. In `UPDATE` and `DELETE` only MySQL and some SQLite builds accept it.
+    /// Caps the number of rows with `LIMIT`. Replaces an earlier limit. In `UPDATE` and `DELETE` only MySQL accepts it.
     ///
     /// ### Example
     ///

@@ -390,24 +390,21 @@ fn statements_an_engine_lacks_are_errors() {
 // Known gaps: each asserts what should happen and fails today.
 // Run them with `cargo test -- --ignored`.
 
-// -------------------- Known Gaps --------------------
+// -------------------- Dialect Checks --------------------
 
 #[test]
-#[ignore = "known gap: SQLite allows one change per ALTER TABLE"]
-fn gap_sqlite_many_alterations() {
+fn rejects_sqlite_many_alterations() {
     let change = AlterTable::new("t").drop_column("a").drop_column("b");
     assert!(fails::<SqliteDialect>(change));
 }
 
 #[test]
-#[ignore = "known gap: SQLite has no DROP ... CASCADE"]
-fn gap_sqlite_drop_cascade() {
+fn rejects_sqlite_drop_cascade() {
     assert!(fails::<SqliteDialect>(DropTable::new("t").cascade()));
 }
 
 #[test]
-#[ignore = "known gap: SQLite has no CREATE OR REPLACE VIEW"]
-fn gap_sqlite_replace_view() {
+fn rejects_sqlite_replace_view() {
     let view = CreateView::new("v")
         .or_replace()
         .as_select(Select::from("t").select("a"));
@@ -415,11 +412,32 @@ fn gap_sqlite_replace_view() {
 }
 
 #[test]
-#[ignore = "known gap: MySQL has no partial indexes"]
-fn gap_mysql_partial_index() {
+fn rejects_mysql_partial_index() {
     let index = CreateIndex::new("i")
         .on("t")
         .columns("a")
         .where_(col("a").gt(0));
     assert!(fails::<MysqlDialect>(index));
+}
+
+#[test]
+fn rejects_column_types_the_engine_lacks() {
+    let table = |kind| CreateTable::new("t").column(Column::new("a", kind));
+    assert!(fails::<PostgresDialect>(table(Type::Blob)));
+    assert!(fails::<MysqlDialect>(table(Type::Jsonb)));
+    assert!(!fails::<SqliteDialect>(table(Type::Blob)));
+}
+
+#[test]
+fn rejects_incomplete_indexes() {
+    assert!(fails::<PostgresDialect>(CreateIndex::new("i").on("t")));
+    assert!(fails::<PostgresDialect>(CreateIndex::new("i").columns("a")));
+}
+
+#[test]
+fn mysql_parenthesizes_indexed_expressions() {
+    let index = CreateIndex::new("i")
+        .on("t")
+        .columns(function("lower", "name"));
+    assert_eq!(mysql(index), "CREATE INDEX `i` ON `t` ((lower(`name`)))");
 }

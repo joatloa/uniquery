@@ -153,7 +153,7 @@ impl Delete {
         self
     }
 
-    /// Adds tables that the conditions can read, with `USING`. Repeated calls append. PostgreSQL and MySQL.
+    /// Adds tables that the conditions can read, with `USING`. Repeated calls append. PostgreSQL and MySQL; MySQL also needs the deleted table listed, as in `using(("pet", "person"))`.
     ///
     /// ### Example
     ///
@@ -443,7 +443,7 @@ impl Delete {
         self
     }
 
-    /// Orders the rows with `ORDER BY`. Repeated calls append. In `UPDATE` and `DELETE` only MySQL and some SQLite builds accept it.
+    /// Orders the rows with `ORDER BY`. Repeated calls append. In `UPDATE` and `DELETE` only MySQL accepts it, and in `DELETE` only for a single table without `using`.
     ///
     /// ### Example
     ///
@@ -467,7 +467,7 @@ impl Delete {
         self
     }
 
-    /// Caps the number of rows with `LIMIT`. Replaces an earlier limit. In `UPDATE` and `DELETE` only MySQL and some SQLite builds accept it.
+    /// Caps the number of rows with `LIMIT`. Replaces an earlier limit. In `UPDATE` and `DELETE` only MySQL accepts it, and in `DELETE` only for a single table without `using`.
     ///
     /// ### Example
     ///
