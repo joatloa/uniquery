@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,20 +17,19 @@ impl From<UnaryOperationNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_unary_operation<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &UnaryOperationNode,
-) -> VisitControl {
-    match visitor.visit_unary_operation(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for UnaryOperationNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_unary_operation(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.operator.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.operand.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.operator.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_node_at(visitor, node.operand.as_ref()) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

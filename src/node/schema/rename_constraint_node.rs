@@ -2,8 +2,7 @@
 
 use crate::node::{
     IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,20 +17,19 @@ impl From<RenameConstraintNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_rename_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &RenameConstraintNode,
-) -> VisitControl {
-    match visitor.visit_rename_constraint(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for RenameConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_rename_constraint(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.old_name, visitor) {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.new_name, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_identifier(visitor, &node.old_name) {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_identifier(visitor, &node.new_name) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

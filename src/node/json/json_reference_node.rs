@@ -2,9 +2,7 @@
 
 use crate::node::{
     JsonTraversalNode, OperationNode, ReferenceNode,
-    json::walk_json_traversal,
-    reference::walk_reference,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -19,20 +17,19 @@ impl From<JSONReferenceNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_json_reference<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &JSONReferenceNode,
-) -> VisitControl {
-    match visitor.visit_json_reference(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for JSONReferenceNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_json_reference(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.reference, visitor) {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.traversal, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_reference(visitor, &node.reference) {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_json_traversal(visitor, &node.traversal) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

@@ -2,9 +2,7 @@
 
 use crate::node::{
     JSONPathLegNode, OperationNode, OperatorNode,
-    expression::walk_operator,
-    json::walk_json_path_leg,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -19,24 +17,23 @@ impl From<JSONPathNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_json_path<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &JSONPathNode,
-) -> VisitControl {
-    match visitor.visit_json_path(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(child) = &node.in_operator
-        && let VisitControl::Break = walk_operator(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    for child in &node.path_legs {
-        if let VisitControl::Break = walk_json_path_leg(visitor, child) {
+impl OperationNodeWalk for JSONPathNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_json_path(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.in_operator
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
             return VisitControl::Break;
         }
+        for child in &self.path_legs {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

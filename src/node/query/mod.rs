@@ -70,22 +70,3 @@ pub use self::{
     values_item_node::ValuesItemNode, values_node::ValuesNode, where_node::WhereNode,
     with_node::WithNode,
 };
-pub(crate) use self::{
-    column_update_node::walk_column_update,
-    common_table_expression_name_node::walk_common_table_expression_name,
-    common_table_expression_node::walk_common_table_expression,
-    delete_query_node::walk_delete_query, explain_node::walk_explain, fetch_node::walk_fetch,
-    from_node::walk_from, group_by_item_node::walk_group_by_item, group_by_node::walk_group_by,
-    having_node::walk_having, insert_query_node::walk_insert_query, join_node::walk_join,
-    limit_node::walk_limit, matched_node::walk_matched, merge_query_node::walk_merge_query,
-    merge_target_node::walk_merge_target, offset_node::walk_offset,
-    on_conflict_node::walk_on_conflict, on_duplicate_key_node::walk_on_duplicate_key,
-    on_node::walk_on, or_action_node::walk_or_action, order_by_item_node::walk_order_by_item,
-    order_by_node::walk_order_by, output_node::walk_output, returning_node::walk_returning,
-    select_all_node::walk_select_all, select_modifier_node::walk_select_modifier,
-    select_query_node::walk_select_query, selection_expression_node::walk_selection_expression,
-    selection_node::walk_selection, set_operation_node::walk_set_operation, top_node::walk_top,
-    update_query_node::walk_update_query, using_node::walk_using,
-    values_item_node::walk_values_item, values_node::walk_values, where_node::walk_where,
-    with_node::walk_with,
-};

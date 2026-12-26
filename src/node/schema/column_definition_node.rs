@@ -3,10 +3,7 @@
 use crate::node::{
     CheckConstraintNode, ColumnNode, DefaultValueNode, GeneratedNode, OperationNode,
     ReferencesNode,
-    reference::walk_column,
-    schema::{walk_check_constraint, walk_generated, walk_references},
-    value::walk_default_value,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,54 +32,53 @@ impl From<ColumnDefinitionNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_column_definition<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ColumnDefinitionNode,
-) -> VisitControl {
-    match visitor.visit_column_definition(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_column(visitor, &node.column) {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_node_at(visitor, node.data_type.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.references
-        && let VisitControl::Break = walk_references(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.default_to
-        && let VisitControl::Break = walk_default_value(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.check
-        && let VisitControl::Break = walk_check_constraint(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.generated
-        && let VisitControl::Break = walk_generated(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.front_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for ColumnDefinitionNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_column_definition(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.column, visitor) {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.data_type.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.references
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.default_to
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.check
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.generated
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.front_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(children) = &node.end_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+        if let Some(children) = &self.end_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

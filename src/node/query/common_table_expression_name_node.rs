@@ -2,8 +2,7 @@
 
 use crate::node::{
     ColumnNode, OperationNode, TableNode,
-    reference::{walk_column, walk_table},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,24 +17,23 @@ impl From<CommonTableExpressionNameNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_common_table_expression_name<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CommonTableExpressionNameNode,
-) -> VisitControl {
-    match visitor.visit_common_table_expression_name(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_table(visitor, &node.table) {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.columns {
-        for child in children {
-            if let VisitControl::Break = walk_column(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for CommonTableExpressionNameNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_common_table_expression_name(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.table, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.columns {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

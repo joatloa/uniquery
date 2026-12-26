@@ -2,9 +2,7 @@
 
 use crate::node::{
     ColumnNode, IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,24 +19,23 @@ impl From<PrimaryKeyConstraintNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_primary_key_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &PrimaryKeyConstraintNode,
-) -> VisitControl {
-    match visitor.visit_primary_key_constraint(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    for child in &node.columns {
-        if let VisitControl::Break = walk_column(visitor, child) {
+impl OperationNodeWalk for PrimaryKeyConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_primary_key_constraint(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        for child in &self.columns {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        if let Some(child) = &self.name
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
             return VisitControl::Break;
         }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.name
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

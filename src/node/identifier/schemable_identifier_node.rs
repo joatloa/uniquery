@@ -2,8 +2,7 @@
 
 use crate::node::{
     IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,22 +17,21 @@ impl From<SchemableIdentifierNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_schemable_identifier<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SchemableIdentifierNode,
-) -> VisitControl {
-    match visitor.visit_schemable_identifier(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for SchemableIdentifierNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_schemable_identifier(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.schema
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.identifier, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.schema
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_identifier(visitor, &node.identifier) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

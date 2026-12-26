@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,17 +16,16 @@ impl From<LimitNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_limit<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &LimitNode,
-) -> VisitControl {
-    match visitor.visit_limit(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for LimitNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_limit(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.limit.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.limit.as_ref()) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

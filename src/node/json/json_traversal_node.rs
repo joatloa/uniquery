@@ -2,8 +2,7 @@
 
 use crate::node::{
     JSONOperatorChainNode, JSONPathNode,
-    json::{walk_json_operator_chain, walk_json_path},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -13,12 +12,11 @@ pub enum JsonTraversalNode {
     OperatorChain(JSONOperatorChainNode),
 }
 
-pub(crate) fn walk_json_traversal<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &JsonTraversalNode,
-) -> VisitControl {
-    match node {
-        JsonTraversalNode::Path(child) => walk_json_path(visitor, child),
-        JsonTraversalNode::OperatorChain(child) => walk_json_operator_chain(visitor, child),
+impl OperationNodeWalk for JsonTraversalNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            JsonTraversalNode::Path(child) => OperationNodeWalk::walk(child, visitor),
+            JsonTraversalNode::OperatorChain(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

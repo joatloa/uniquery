@@ -2,9 +2,7 @@
 
 use crate::node::{
     RawNode, SelectQueryNode,
-    common::walk_raw,
-    query::walk_select_query,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -14,12 +12,11 @@ pub enum CreateViewAsNode {
     Raw(RawNode),
 }
 
-pub(crate) fn walk_create_view_as<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CreateViewAsNode,
-) -> VisitControl {
-    match node {
-        CreateViewAsNode::SelectQuery(child) => walk_select_query(visitor, child),
-        CreateViewAsNode::Raw(child) => walk_raw(visitor, child),
+impl OperationNodeWalk for CreateViewAsNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            CreateViewAsNode::SelectQuery(child) => OperationNodeWalk::walk(child, visitor),
+            CreateViewAsNode::Raw(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

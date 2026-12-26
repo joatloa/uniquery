@@ -2,8 +2,7 @@
 
 use crate::node::{
     JoinType, OnNode, OperationNode,
-    query::walk_on,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -19,22 +18,21 @@ impl From<JoinNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_join<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &JoinNode,
-) -> VisitControl {
-    match visitor.visit_join(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for JoinNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_join(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.table.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.on
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.table.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.on
-        && let VisitControl::Break = walk_on(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

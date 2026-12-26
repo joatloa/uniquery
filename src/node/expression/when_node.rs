@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,22 +17,21 @@ impl From<WhenNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_when<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &WhenNode,
-) -> VisitControl {
-    match visitor.visit_when(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for WhenNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_when(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.condition.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.result
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.condition.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.result
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

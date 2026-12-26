@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -11,22 +11,21 @@ pub struct ColumnUpdateNode {
     pub value: Box<OperationNode>,
 }
 
-pub(crate) fn walk_column_update<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ColumnUpdateNode,
-) -> VisitControl {
-    match visitor.visit_column_update(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for ColumnUpdateNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_column_update(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.column.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.value.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.column.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let VisitControl::Break = walk_node_at(visitor, node.value.as_ref()) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }
 
 impl From<ColumnUpdateNode> for OperationNode {

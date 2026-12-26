@@ -3,11 +3,7 @@
 use crate::node::{
     ExplainNode, FromNode, JoinNode, LimitNode, OperationNode, OrderByNode, OutputNode,
     ReturningNode, TopNode, UsingNode, WhereNode, WithNode,
-    query::{
-        walk_explain, walk_from, walk_join, walk_limit, walk_order_by, walk_output, walk_returning,
-        walk_top, walk_using, walk_where, walk_with,
-    },
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,76 +28,75 @@ impl From<DeleteQueryNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_delete_query<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DeleteQueryNode,
-) -> VisitControl {
-    match visitor.visit_delete_query(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_from(visitor, &node.from) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.using
-        && let VisitControl::Break = walk_using(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.joins {
-        for child in children {
-            if let VisitControl::Break = walk_join(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for DeleteQueryNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_delete_query(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.from, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.using
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.joins {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(child) = &node.filter
-        && let VisitControl::Break = walk_where(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.returning
-        && let VisitControl::Break = walk_returning(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.with
-        && let VisitControl::Break = walk_with(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.order_by
-        && let VisitControl::Break = walk_order_by(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.limit
-        && let VisitControl::Break = walk_limit(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.explain
-        && let VisitControl::Break = walk_explain(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.end_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+        if let Some(child) = &self.filter
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.returning
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.with
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.order_by
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.limit
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.explain
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.end_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.top
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.output
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.top
-        && let VisitControl::Break = walk_top(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.output
-        && let VisitControl::Break = walk_output(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

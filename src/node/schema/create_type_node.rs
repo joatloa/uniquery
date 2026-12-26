@@ -2,9 +2,7 @@
 
 use crate::node::{
     OperationNode, SchemableIdentifierNode, ValueListNode,
-    identifier::walk_schemable_identifier,
-    value::walk_value_list,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -19,22 +17,21 @@ impl From<CreateTypeNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_create_type<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CreateTypeNode,
-) -> VisitControl {
-    match visitor.visit_create_type(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for CreateTypeNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_create_type(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.enum_values
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.enum_values
-        && let VisitControl::Break = walk_value_list(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

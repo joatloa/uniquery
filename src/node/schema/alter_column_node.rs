@@ -2,9 +2,7 @@
 
 use crate::node::{
     ColumnNode, OperationNode, RawNode,
-    common::walk_raw,
-    reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -24,32 +22,31 @@ impl From<AlterColumnNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_alter_column<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &AlterColumnNode,
-) -> VisitControl {
-    match visitor.visit_alter_column(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for AlterColumnNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_alter_column(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.column, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.data_type
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.data_type_expression
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.set_default
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_column(visitor, &node.column) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.data_type
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.data_type_expression
-        && let VisitControl::Break = walk_raw(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.set_default
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

@@ -2,10 +2,7 @@
 
 use crate::node::{
     ColumnNode, ColumnUpdateNode, IdentifierNode, OperationNode, WhereNode,
-    identifier::walk_identifier,
-    query::{walk_column_update, walk_where},
-    reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,48 +22,47 @@ impl From<OnConflictNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_on_conflict<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &OnConflictNode,
-) -> VisitControl {
-    match visitor.visit_on_conflict(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(children) = &node.columns {
-        for child in children {
-            if let VisitControl::Break = walk_column(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for OnConflictNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_on_conflict(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(children) = &self.columns {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(child) = &node.constraint
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.index_expression
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.index_where
-        && let VisitControl::Break = walk_where(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.updates {
-        for child in children {
-            if let VisitControl::Break = walk_column_update(visitor, child) {
-                return VisitControl::Break;
+        if let Some(child) = &self.constraint
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.index_expression
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.index_where
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.updates {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.update_where
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.update_where
-        && let VisitControl::Break = walk_where(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

@@ -3,12 +3,7 @@
 use crate::node::{
     ColumnNode, ExplainNode, OnConflictNode, OnDuplicateKeyNode, OperationNode, OrActionNode,
     OutputNode, ReturningNode, TableNode, TopNode, WithNode,
-    query::{
-        walk_explain, walk_on_conflict, walk_on_duplicate_key, walk_or_action, walk_output,
-        walk_returning, walk_top, walk_with,
-    },
-    reference::{walk_column, walk_table},
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,78 +30,77 @@ impl From<InsertQueryNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_insert_query<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &InsertQueryNode,
-) -> VisitControl {
-    match visitor.visit_insert_query(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(child) = &node.into
-        && let VisitControl::Break = walk_table(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.columns {
-        for child in children {
-            if let VisitControl::Break = walk_column(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for InsertQueryNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_insert_query(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.into
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.columns {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(child) = &node.values
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.returning
-        && let VisitControl::Break = walk_returning(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.on_conflict
-        && let VisitControl::Break = walk_on_conflict(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.on_duplicate_key
-        && let VisitControl::Break = walk_on_duplicate_key(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.with
-        && let VisitControl::Break = walk_with(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.or_action
-        && let VisitControl::Break = walk_or_action(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.explain
-        && let VisitControl::Break = walk_explain(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.end_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+        if let Some(child) = &self.values
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.returning
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.on_conflict
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.on_duplicate_key
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.with
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.or_action
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.explain
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.end_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.top
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.output
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.top
-        && let VisitControl::Break = walk_top(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.output
-        && let VisitControl::Break = walk_output(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

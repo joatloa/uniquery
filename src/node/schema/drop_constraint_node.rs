@@ -2,8 +2,7 @@
 
 use crate::node::{
     DropConstraintModifier, IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -19,17 +18,16 @@ impl From<DropConstraintNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_drop_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DropConstraintNode,
-) -> VisitControl {
-    match visitor.visit_drop_constraint(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for DropConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_drop_constraint(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.constraint_name, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_identifier(visitor, &node.constraint_name) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

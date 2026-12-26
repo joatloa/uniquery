@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, SelectionExpressionNode,
-    query::walk_selection_expression,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,17 +16,16 @@ impl From<SelectionNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_selection<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SelectionNode,
-) -> VisitControl {
-    match visitor.visit_selection(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for SelectionNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_selection(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.selection, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_selection_expression(visitor, &node.selection) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

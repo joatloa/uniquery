@@ -2,8 +2,7 @@
 
 use crate::node::{
     ColumnNode, OperationNode,
-    reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,17 +17,16 @@ impl From<DropColumnNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_drop_column<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DropColumnNode,
-) -> VisitControl {
-    match visitor.visit_drop_column(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for DropColumnNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_drop_column(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.column, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_column(visitor, &node.column) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

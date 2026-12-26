@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode, SqlValue,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,14 +16,13 @@ impl From<PrimitiveValueListNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_primitive_value_list<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &PrimitiveValueListNode,
-) -> VisitControl {
-    match visitor.visit_primitive_value_list(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for PrimitiveValueListNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_primitive_value_list(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

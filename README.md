@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .limit(20)
         .build();
 
-    let compiled = PostgresDialect::compile_query(&query.into())?;
+    let compiled = PostgresDialect::compile_query(&query)?;
     println!("{}", compiled.sql);
     println!("{:?}", compiled.parameters);
     Ok(())

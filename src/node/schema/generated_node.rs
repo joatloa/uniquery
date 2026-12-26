@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,19 +20,18 @@ impl From<GeneratedNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_generated<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &GeneratedNode,
-) -> VisitControl {
-    match visitor.visit_generated(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for GeneratedNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_generated(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.expression
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.expression
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

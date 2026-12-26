@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode, SelectModifier,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,26 +18,25 @@ impl From<SelectModifierNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_select_modifier<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SelectModifierNode,
-) -> VisitControl {
-    match visitor.visit_select_modifier(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(child) = &node.raw_modifier
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.of {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for SelectModifierNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_select_modifier(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.raw_modifier
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.of {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

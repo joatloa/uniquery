@@ -2,9 +2,7 @@
 
 use crate::node::{
     AliasNode, TableNode,
-    common::walk_alias,
-    reference::walk_table,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,12 +18,11 @@ impl From<TableNode> for MergeTargetNode {
     }
 }
 
-pub(crate) fn walk_merge_target<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &MergeTargetNode,
-) -> VisitControl {
-    match node {
-        MergeTargetNode::Table(child) => walk_table(visitor, child),
-        MergeTargetNode::Alias(child) => walk_alias(visitor, child),
+impl OperationNodeWalk for MergeTargetNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            MergeTargetNode::Table(child) => OperationNodeWalk::walk(child, visitor),
+            MergeTargetNode::Alias(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

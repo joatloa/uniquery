@@ -2,11 +2,7 @@
 
 use crate::node::{
     CheckConstraintNode, ForeignKeyConstraintNode, PrimaryKeyConstraintNode, UniqueConstraintNode,
-    schema::{
-        walk_check_constraint, walk_foreign_key_constraint, walk_primary_key_constraint,
-        walk_unique_constraint,
-    },
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,14 +14,13 @@ pub enum ConstraintNode {
     ForeignKey(ForeignKeyConstraintNode),
 }
 
-pub(crate) fn walk_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ConstraintNode,
-) -> VisitControl {
-    match node {
-        ConstraintNode::PrimaryKey(child) => walk_primary_key_constraint(visitor, child),
-        ConstraintNode::Unique(child) => walk_unique_constraint(visitor, child),
-        ConstraintNode::Check(child) => walk_check_constraint(visitor, child),
-        ConstraintNode::ForeignKey(child) => walk_foreign_key_constraint(visitor, child),
+impl OperationNodeWalk for ConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            ConstraintNode::PrimaryKey(child) => OperationNodeWalk::walk(child, visitor),
+            ConstraintNode::Unique(child) => OperationNodeWalk::walk(child, visitor),
+            ConstraintNode::Check(child) => OperationNodeWalk::walk(child, visitor),
+            ConstraintNode::ForeignKey(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

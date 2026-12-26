@@ -2,7 +2,7 @@
 
 use crate::node::{
     JsonPathLegType, JsonPathLegValue, OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,14 +17,13 @@ impl From<JSONPathLegNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_json_path_leg<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &JSONPathLegNode,
-) -> VisitControl {
-    match visitor.visit_json_path_leg(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for JSONPathLegNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_json_path_leg(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

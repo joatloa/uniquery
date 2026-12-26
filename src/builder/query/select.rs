@@ -1255,7 +1255,7 @@ impl Select {
     /// SELECT "id", "total" FROM "orders" WHERE "customer_id" = $1
     /// ```
     pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
-        D::compile_query(&self.node.clone().into())
+        D::compile_query(&self.node)
     }
 
     /// Returns the finished syntax tree node, for inspection, transformation or custom compilers.

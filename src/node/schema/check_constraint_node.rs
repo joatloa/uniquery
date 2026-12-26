@@ -2,8 +2,7 @@
 
 use crate::node::{
     IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,22 +17,21 @@ impl From<CheckConstraintNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_check_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CheckConstraintNode,
-) -> VisitControl {
-    match visitor.visit_check_constraint(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for CheckConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_check_constraint(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.expression.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.name
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.expression.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.name
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

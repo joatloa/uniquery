@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, PartitionByItemNode,
-    expression::walk_partition_by_item,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,19 +16,18 @@ impl From<PartitionByNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_partition_by<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &PartitionByNode,
-) -> VisitControl {
-    match visitor.visit_partition_by(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    for child in &node.items {
-        if let VisitControl::Break = walk_partition_by_item(visitor, child) {
-            return VisitControl::Break;
+impl OperationNodeWalk for PartitionByNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_partition_by(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
         }
+        for child in &self.items {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

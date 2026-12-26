@@ -2,10 +2,7 @@
 
 use crate::node::{
     ColumnNode, IdentifierNode, OnModifyForeignAction, OperationNode, ReferencesNode,
-    identifier::walk_identifier,
-    reference::walk_column,
-    schema::walk_references,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,27 +22,26 @@ impl From<ForeignKeyConstraintNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_foreign_key_constraint<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ForeignKeyConstraintNode,
-) -> VisitControl {
-    match visitor.visit_foreign_key_constraint(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    for child in &node.columns {
-        if let VisitControl::Break = walk_column(visitor, child) {
+impl OperationNodeWalk for ForeignKeyConstraintNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_foreign_key_constraint(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        for child in &self.columns {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.references, visitor) {
             return VisitControl::Break;
         }
+        if let Some(child) = &self.name
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_references(visitor, &node.references) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.name
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

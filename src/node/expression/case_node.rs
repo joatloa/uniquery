@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, WhenNode,
-    expression::walk_when,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,31 +19,30 @@ impl From<CaseNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_case<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CaseNode,
-) -> VisitControl {
-    match visitor.visit_case(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(child) = &node.value
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.when {
-        for child in children {
-            if let VisitControl::Break = walk_when(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for CaseNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_case(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.value
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.when {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.else_result
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.else_result
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

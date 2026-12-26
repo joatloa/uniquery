@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl, walk_list_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl, walk_list_at},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,17 +16,16 @@ impl From<ListNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_list<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ListNode,
-) -> VisitControl {
-    match visitor.visit_list(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for ListNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_list(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = walk_list_at(visitor, &self.items) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_list_at(visitor, &node.items) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

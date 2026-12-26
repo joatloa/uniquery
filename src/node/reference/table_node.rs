@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, SchemableIdentifierNode,
-    identifier::walk_schemable_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,17 +16,16 @@ impl From<TableNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_table<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &TableNode,
-) -> VisitControl {
-    match visitor.visit_table(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for TableNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_table(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.table, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.table) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

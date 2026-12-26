@@ -2,8 +2,7 @@
 
 use crate::node::{
     IdentifierNode, OperationNode,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,17 +16,16 @@ impl From<CollateNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_collate<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CollateNode,
-) -> VisitControl {
-    match visitor.visit_collate(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for CollateNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_collate(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.collation, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_identifier(visitor, &node.collation) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

@@ -4,12 +4,7 @@ use crate::node::{
     ExplainNode, FetchNode, FromNode, GroupByNode, HavingNode, JoinNode, LimitNode, OffsetNode,
     OperationNode, OrderByNode, SelectModifierNode, SelectionNode, SetOperationNode, TopNode,
     WhereNode, WithNode,
-    query::{
-        walk_explain, walk_fetch, walk_from, walk_group_by, walk_having, walk_join, walk_limit,
-        walk_offset, walk_order_by, walk_select_modifier, walk_selection, walk_set_operation,
-        walk_top, walk_where, walk_with,
-    },
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,111 +34,110 @@ impl From<SelectQueryNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_select_query<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SelectQueryNode,
-) -> VisitControl {
-    match visitor.visit_select_query(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let Some(child) = &node.from
-        && let VisitControl::Break = walk_from(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.selections {
-        for child in children {
-            if let VisitControl::Break = walk_selection(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for SelectQueryNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_select_query(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.from
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.selections {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(children) = &node.distinct_on {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+        if let Some(children) = &self.distinct_on {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(children) = &node.joins {
-        for child in children {
-            if let VisitControl::Break = walk_join(visitor, child) {
-                return VisitControl::Break;
+        if let Some(children) = &self.joins {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(child) = &node.group_by
-        && let VisitControl::Break = walk_group_by(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.order_by
-        && let VisitControl::Break = walk_order_by(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.filter
-        && let VisitControl::Break = walk_where(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.front_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_select_modifier(visitor, child) {
-                return VisitControl::Break;
+        if let Some(child) = &self.group_by
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.order_by
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.filter
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.front_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(children) = &node.end_modifiers {
-        for child in children {
-            if let VisitControl::Break = walk_select_modifier(visitor, child) {
-                return VisitControl::Break;
+        if let Some(children) = &self.end_modifiers {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
-    }
-    if let Some(child) = &node.limit
-        && let VisitControl::Break = walk_limit(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.offset
-        && let VisitControl::Break = walk_offset(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.with
-        && let VisitControl::Break = walk_with(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.having
-        && let VisitControl::Break = walk_having(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.explain
-        && let VisitControl::Break = walk_explain(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.set_operations {
-        for child in children {
-            if let VisitControl::Break = walk_set_operation(visitor, child) {
-                return VisitControl::Break;
+        if let Some(child) = &self.limit
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.offset
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.with
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.having
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.explain
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.set_operations {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.fetch
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.top
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.fetch
-        && let VisitControl::Break = walk_fetch(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.top
-        && let VisitControl::Break = walk_top(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

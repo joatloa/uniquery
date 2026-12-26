@@ -722,7 +722,7 @@ impl Update {
     /// UPDATE "orders" SET "status" = $1 WHERE "id" = $2
     /// ```
     pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
-        D::compile_query(&self.node.clone().into())
+        D::compile_query(&self.node)
     }
 
     /// Returns the finished syntax tree node, for inspection, transformation or custom compilers.

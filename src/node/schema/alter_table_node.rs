@@ -2,10 +2,7 @@
 
 use crate::node::{
     AlterTableColumnAlterationNode, IdentifierNode, OperationNode, RenameConstraintNode, TableNode,
-    identifier::walk_identifier,
-    reference::walk_table,
-    schema::{walk_alter_table_column_alteration, walk_rename_constraint},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -23,39 +20,38 @@ impl From<AlterTableNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_alter_table<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &AlterTableNode,
-) -> VisitControl {
-    match visitor.visit_alter_table(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_table(visitor, &node.table) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.rename_to
-        && let VisitControl::Break = walk_table(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.set_schema
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.column_alterations {
-        for child in children {
-            if let VisitControl::Break = walk_alter_table_column_alteration(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for AlterTableNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_alter_table(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.table, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.rename_to
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.set_schema
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.column_alterations {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.rename_constraint
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.rename_constraint
-        && let VisitControl::Break = walk_rename_constraint(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

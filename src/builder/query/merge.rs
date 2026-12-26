@@ -453,7 +453,7 @@ impl Merge {
     /// MERGE INTO "stock" USING "deliveries" ON "stock"."sku" = "deliveries"."sku" WHEN MATCHED THEN UPDATE SET "quantity" = "deliveries"."quantity"
     /// ```
     pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
-        D::compile_query(&self.node.clone().into())
+        D::compile_query(&self.node)
     }
 
     /// Returns the finished syntax tree node, for inspection, transformation or custom compilers.

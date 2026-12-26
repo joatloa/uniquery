@@ -2,8 +2,7 @@
 
 use crate::node::{
     PrimitiveValueListNode, ValueListNode,
-    value::{walk_primitive_value_list, walk_value_list},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -13,12 +12,11 @@ pub enum ValuesItemNode {
     PrimitiveValueList(PrimitiveValueListNode),
 }
 
-pub(crate) fn walk_values_item<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ValuesItemNode,
-) -> VisitControl {
-    match node {
-        ValuesItemNode::ValueList(child) => walk_value_list(visitor, child),
-        ValuesItemNode::PrimitiveValueList(child) => walk_primitive_value_list(visitor, child),
+impl OperationNodeWalk for ValuesItemNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            ValuesItemNode::ValueList(child) => OperationNodeWalk::walk(child, visitor),
+            ValuesItemNode::PrimitiveValueList(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

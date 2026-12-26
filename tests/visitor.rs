@@ -8,7 +8,7 @@ use common::corpus;
 use uniquery::{
     builder::*,
     node::{
-        visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+        visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl, walk_node_at},
         *,
     },
 };
@@ -209,6 +209,30 @@ impl OperationNodeVisitor for Steered {
         self.events.push("ORDER BY".into());
         VisitControl::Continue
     }
+}
+
+#[test]
+fn borrowed_concrete_nodes_walk_like_the_node_enum() {
+    let query = Select::from("t")
+        .select(("a", "b"))
+        .where_(col("c").eq(col("d")))
+        .order_by("e");
+    let tree: OperationNode = query.clone().into();
+
+    let mut direct = Steered {
+        events: Vec::new(),
+        on_where: VisitControl::Continue,
+    };
+    let direct_outcome = query.build().walk(&mut direct);
+    let mut via_enum = Steered {
+        events: Vec::new(),
+        on_where: VisitControl::Continue,
+    };
+    let enum_outcome = walk_node_at(&mut via_enum, &tree);
+
+    assert_eq!(direct_outcome, enum_outcome);
+    assert_eq!(direct.events, via_enum.events);
+    assert_eq!(direct.events.join(" "), "t a b ORDER BY e WHERE c d");
 }
 
 // Traversal follows the order of the node's fields, not of the SQL.

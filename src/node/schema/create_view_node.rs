@@ -2,10 +2,7 @@
 
 use crate::node::{
     ColumnNode, CreateViewAsNode, OperationNode, SchemableIdentifierNode,
-    identifier::walk_schemable_identifier,
-    reference::walk_column,
-    schema::walk_create_view_as,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,29 +22,28 @@ impl From<CreateViewNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_create_view<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &CreateViewNode,
-) -> VisitControl {
-    match visitor.visit_create_view(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.columns {
-        for child in children {
-            if let VisitControl::Break = walk_column(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for CreateViewNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_create_view(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.columns {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.as_query
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.as_query
-        && let VisitControl::Break = walk_create_view_as(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

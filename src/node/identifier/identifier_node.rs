@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,14 +16,13 @@ impl From<IdentifierNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_identifier<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &IdentifierNode,
-) -> VisitControl {
-    match visitor.visit_identifier(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for IdentifierNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_identifier(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

@@ -2,9 +2,7 @@
 
 use crate::node::{
     ColumnNode, SelectAllNode,
-    query::walk_select_all,
-    reference::walk_column,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -14,12 +12,11 @@ pub enum ReferenceColumnNode {
     SelectAll(SelectAllNode),
 }
 
-pub(crate) fn walk_reference_column<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ReferenceColumnNode,
-) -> VisitControl {
-    match node {
-        ReferenceColumnNode::Column(child) => walk_column(visitor, child),
-        ReferenceColumnNode::SelectAll(child) => walk_select_all(visitor, child),
+impl OperationNodeWalk for ReferenceColumnNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            ReferenceColumnNode::Column(child) => OperationNodeWalk::walk(child, visitor),
+            ReferenceColumnNode::SelectAll(child) => OperationNodeWalk::walk(child, visitor),
+        }
     }
 }

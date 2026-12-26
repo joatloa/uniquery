@@ -2,7 +2,7 @@
 
 use crate::node::{
     OperationNode, SqlValue,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,16 +17,15 @@ impl From<ValueNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_value<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ValueNode,
-) -> VisitControl {
-    match visitor.visit_value(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for ValueNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_value(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }
 
 // `SqlValue` is the canonical, backend-neutral value representation.

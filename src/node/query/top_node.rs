@@ -2,7 +2,7 @@
 
 use crate::node::{
     NumericLiteral, OperationNode, TopModifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,14 +17,13 @@ impl From<TopNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_top<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &TopNode,
-) -> VisitControl {
-    match visitor.visit_top(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for TopNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_top(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

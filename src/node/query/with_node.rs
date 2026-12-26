@@ -2,8 +2,7 @@
 
 use crate::node::{
     CommonTableExpressionNode, OperationNode,
-    query::walk_common_table_expression,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,19 +17,18 @@ impl From<WithNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_with<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &WithNode,
-) -> VisitControl {
-    match visitor.visit_with(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    for child in &node.expressions {
-        if let VisitControl::Break = walk_common_table_expression(visitor, child) {
-            return VisitControl::Break;
+impl OperationNodeWalk for WithNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_with(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
         }
+        for child in &self.expressions {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

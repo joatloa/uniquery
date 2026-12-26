@@ -2,8 +2,7 @@
 
 use crate::node::{
     ColumnUpdateNode, OperationNode,
-    query::walk_column_update,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,19 +16,18 @@ impl From<OnDuplicateKeyNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_on_duplicate_key<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &OnDuplicateKeyNode,
-) -> VisitControl {
-    match visitor.visit_on_duplicate_key(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    for child in &node.updates {
-        if let VisitControl::Break = walk_column_update(visitor, child) {
-            return VisitControl::Break;
+impl OperationNodeWalk for OnDuplicateKeyNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_on_duplicate_key(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
         }
+        for child in &self.updates {
+            if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                return VisitControl::Break;
+            }
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

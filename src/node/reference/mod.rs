@@ -14,8 +14,3 @@ pub use self::{
     reference_node::ReferenceNode, simple_reference_expression_node::SimpleReferenceExpressionNode,
     table_node::TableNode,
 };
-pub(crate) use self::{
-    column_node::walk_column, reference_column_node::walk_reference_column,
-    reference_node::walk_reference,
-    simple_reference_expression_node::walk_simple_reference_expression, table_node::walk_table,
-};

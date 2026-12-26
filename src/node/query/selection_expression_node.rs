@@ -2,10 +2,7 @@
 
 use crate::node::{
     AliasNode, ColumnNode, OperationNode, ReferenceNode, SelectAllNode,
-    common::walk_alias,
-    query::walk_select_all,
-    reference::{walk_column, walk_reference},
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,15 +15,16 @@ pub enum SelectionExpressionNode {
     Expression(Box<OperationNode>),
 }
 
-pub(crate) fn walk_selection_expression<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SelectionExpressionNode,
-) -> VisitControl {
-    match node {
-        SelectionExpressionNode::Column(child) => walk_column(visitor, child),
-        SelectionExpressionNode::Reference(child) => walk_reference(visitor, child),
-        SelectionExpressionNode::Alias(child) => walk_alias(visitor, child),
-        SelectionExpressionNode::SelectAll(child) => walk_select_all(visitor, child),
-        SelectionExpressionNode::Expression(child) => walk_node_at(visitor, child),
+impl OperationNodeWalk for SelectionExpressionNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            SelectionExpressionNode::Column(child) => OperationNodeWalk::walk(child, visitor),
+            SelectionExpressionNode::Reference(child) => OperationNodeWalk::walk(child, visitor),
+            SelectionExpressionNode::Alias(child) => OperationNodeWalk::walk(child, visitor),
+            SelectionExpressionNode::SelectAll(child) => OperationNodeWalk::walk(child, visitor),
+            SelectionExpressionNode::Expression(child) => {
+                OperationNodeWalk::walk(child.as_ref(), visitor)
+            }
+        }
     }
 }

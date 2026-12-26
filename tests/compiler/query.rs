@@ -348,7 +348,7 @@ fn merge() {
 #[test]
 fn a_template_is_reused_with_new_parameters() {
     let query = ids("customers").where_(col("id").gt(1));
-    let template = PostgresDialect::compile_query_template(&query.into()).unwrap();
+    let template = PostgresDialect::compile_query_template(&query.build()).unwrap();
     assert_eq!(template.parameter_count(), 1);
     let bound = template.bind(vec![SqlValue::Int(2)]).unwrap();
     assert_eq!(bound.sql, template.sql());

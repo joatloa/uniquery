@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, SchemableIdentifierNode,
-    identifier::walk_schemable_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,17 +19,16 @@ impl From<DropViewNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_drop_view<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DropViewNode,
-) -> VisitControl {
-    match visitor.visit_drop_view(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for DropViewNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_drop_view(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

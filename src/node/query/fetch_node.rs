@@ -2,8 +2,7 @@
 
 use crate::node::{
     FetchModifier, OperationNode, ValueNode,
-    value::walk_value,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,17 +17,16 @@ impl From<FetchNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_fetch<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &FetchNode,
-) -> VisitControl {
-    match visitor.visit_fetch(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for FetchNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_fetch(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.row_count, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_value(visitor, &node.row_count) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

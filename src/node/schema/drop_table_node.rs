@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, TableNode,
-    reference::walk_table,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,17 +19,16 @@ impl From<DropTableNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_drop_table<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DropTableNode,
-) -> VisitControl {
-    match visitor.visit_drop_table(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for DropTableNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_drop_table(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.table, visitor) {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_table(visitor, &node.table) {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

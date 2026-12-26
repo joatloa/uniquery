@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, SchemableIdentifierNode,
-    identifier::walk_schemable_identifier,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,24 +19,23 @@ impl From<DropTypeNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_drop_type<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DropTypeNode,
-) -> VisitControl {
-    match visitor.visit_drop_type(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.additional_names {
-        for child in children {
-            if let VisitControl::Break = walk_schemable_identifier(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for DropTypeNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_drop_type(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.additional_names {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

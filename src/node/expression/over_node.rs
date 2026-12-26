@@ -2,9 +2,7 @@
 
 use crate::node::{
     OperationNode, OrderByNode, PartitionByNode,
-    expression::walk_partition_by,
-    query::walk_order_by,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,24 +42,23 @@ impl From<OverNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_over<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &OverNode,
-) -> VisitControl {
-    match visitor.visit_over(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for OverNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_over(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let Some(child) = &self.order_by
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.partition_by
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.order_by
-        && let VisitControl::Break = walk_order_by(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.partition_by
-        && let VisitControl::Break = walk_partition_by(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

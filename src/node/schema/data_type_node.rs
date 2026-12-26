@@ -2,7 +2,7 @@
 
 use crate::node::{
     ColumnDataType, OperationNode,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,14 +16,13 @@ impl From<DataTypeNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_data_type<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &DataTypeNode,
-) -> VisitControl {
-    match visitor.visit_data_type(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for DataTypeNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_data_type(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        VisitControl::Continue
     }
-    VisitControl::Continue
 }

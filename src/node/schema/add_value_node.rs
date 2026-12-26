@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, ValueNode,
-    value::walk_value,
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,22 +19,21 @@ impl From<AddValueNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_add_value<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &AddValueNode,
-) -> VisitControl {
-    match visitor.visit_add_value(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for AddValueNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_add_value(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.value, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.neighbor_value
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_value(visitor, &node.value) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.neighbor_value
-        && let VisitControl::Break = walk_value(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

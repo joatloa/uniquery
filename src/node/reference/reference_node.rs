@@ -2,8 +2,7 @@
 
 use crate::node::{
     OperationNode, ReferenceColumnNode, TableNode,
-    reference::{walk_reference_column, walk_table},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,22 +17,21 @@ impl From<ReferenceNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_reference<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &ReferenceNode,
-) -> VisitControl {
-    match visitor.visit_reference(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for ReferenceNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_reference(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.column, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.table
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_reference_column(visitor, &node.column) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.table
-        && let VisitControl::Break = walk_table(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

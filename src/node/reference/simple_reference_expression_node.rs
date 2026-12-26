@@ -2,8 +2,7 @@
 
 use crate::node::{
     ColumnNode, OperationNode, ReferenceNode,
-    reference::{walk_column, walk_reference},
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -14,13 +13,16 @@ pub enum SimpleReferenceExpressionNode {
     Expression(Box<OperationNode>),
 }
 
-pub(crate) fn walk_simple_reference_expression<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &SimpleReferenceExpressionNode,
-) -> VisitControl {
-    match node {
-        SimpleReferenceExpressionNode::Column(child) => walk_column(visitor, child),
-        SimpleReferenceExpressionNode::Reference(child) => walk_reference(visitor, child),
-        SimpleReferenceExpressionNode::Expression(child) => walk_node_at(visitor, child),
+impl OperationNodeWalk for SimpleReferenceExpressionNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match self {
+            SimpleReferenceExpressionNode::Column(child) => OperationNodeWalk::walk(child, visitor),
+            SimpleReferenceExpressionNode::Reference(child) => {
+                OperationNodeWalk::walk(child, visitor)
+            }
+            SimpleReferenceExpressionNode::Expression(child) => {
+                OperationNodeWalk::walk(child.as_ref(), visitor)
+            }
+        }
     }
 }

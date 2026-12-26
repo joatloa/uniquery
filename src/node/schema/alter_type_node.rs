@@ -2,9 +2,7 @@
 
 use crate::node::{
     AddValueNode, IdentifierNode, OperationNode, RenameValueNode, SchemableIdentifierNode,
-    identifier::{walk_identifier, walk_schemable_identifier},
-    schema::{walk_add_value, walk_rename_value},
-    visitor::{OperationNodeVisitor, VisitControl},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,37 +20,36 @@ impl From<AlterTypeNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_alter_type<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &AlterTypeNode,
-) -> VisitControl {
-    match visitor.visit_alter_type(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for AlterTypeNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_alter_type(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.add_value
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.rename_to
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.rename_value
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.set_schema
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_schemable_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.add_value
-        && let VisitControl::Break = walk_add_value(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.rename_to
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.rename_value
-        && let VisitControl::Break = walk_rename_value(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.set_schema
-        && let VisitControl::Break = walk_identifier(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

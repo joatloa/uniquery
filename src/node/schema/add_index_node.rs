@@ -2,9 +2,7 @@
 
 use crate::node::{
     IdentifierNode, OperationNode, RawNode,
-    common::walk_raw,
-    identifier::walk_identifier,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,29 +20,28 @@ impl From<AddIndexNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_add_index<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &AddIndexNode,
-) -> VisitControl {
-    match visitor.visit_add_index(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
-    }
-    if let VisitControl::Break = walk_identifier(visitor, &node.name) {
-        return VisitControl::Break;
-    }
-    if let Some(children) = &node.columns {
-        for child in children {
-            if let VisitControl::Break = walk_node_at(visitor, child) {
-                return VisitControl::Break;
+impl OperationNodeWalk for AddIndexNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_add_index(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(&self.name, visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(children) = &self.columns {
+            for child in children {
+                if let VisitControl::Break = OperationNodeWalk::walk(child, visitor) {
+                    return VisitControl::Break;
+                }
             }
         }
+        if let Some(child) = &self.using
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let Some(child) = &node.using
-        && let VisitControl::Break = walk_raw(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }

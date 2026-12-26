@@ -8,4 +8,3 @@ mod raw_node;
 
 // Node-specific traversal implementations.
 pub use self::{alias_node::AliasNode, list_node::ListNode, raw_node::RawNode};
-pub(crate) use self::{alias_node::walk_alias, list_node::walk_list, raw_node::walk_raw};

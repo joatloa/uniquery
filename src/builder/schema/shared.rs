@@ -26,7 +26,7 @@ macro_rules! schema_statement {
             pub fn compile<D: crate::compiler::SqlCompiler>(
                 &self,
             ) -> Result<crate::compiler::CompiledQuery, crate::compiler::CompileError> {
-                D::compile_query(&self.node.clone().into())
+                D::compile_query(&self.node)
             }
         }
 

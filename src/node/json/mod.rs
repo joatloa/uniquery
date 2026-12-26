@@ -17,8 +17,3 @@ pub use self::{
     json_path_node::JSONPathNode, json_reference_node::JSONReferenceNode,
     json_traversal_node::JsonTraversalNode,
 };
-pub(crate) use self::{
-    json_operator_chain_node::walk_json_operator_chain, json_path_leg_node::walk_json_path_leg,
-    json_path_node::walk_json_path, json_reference_node::walk_json_reference,
-    json_traversal_node::walk_json_traversal,
-};

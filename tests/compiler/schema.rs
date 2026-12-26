@@ -501,3 +501,16 @@ fn mysql_parenthesizes_indexed_expressions() {
         .columns(function("lower", "name"));
     assert_eq!(mysql(index), "CREATE INDEX `i` ON `t` ((lower(`name`)))");
 }
+
+#[test]
+fn mysql_parenthesizes_indexed_order_by_expressions() {
+    let index = CreateIndex::new("i").on("t").columns((
+        "a",
+        col("age").desc(),
+        function("lower", "name").asc(),
+    ));
+    assert_eq!(
+        mysql(index),
+        "CREATE INDEX `i` ON `t` (`a`, `age` DESC, (lower(`name`)) ASC)"
+    );
+}

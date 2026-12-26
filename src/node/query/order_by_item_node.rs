@@ -2,8 +2,7 @@
 
 use crate::node::{
     CollateNode, NullsOrder, OperationNode,
-    expression::walk_collate,
-    visitor::{OperationNodeVisitor, VisitControl, walk_node_at},
+    visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,27 +19,26 @@ impl From<OrderByItemNode> for OperationNode {
     }
 }
 
-pub(crate) fn walk_order_by_item<V: OperationNodeVisitor + ?Sized>(
-    visitor: &mut V,
-    node: &OrderByItemNode,
-) -> VisitControl {
-    match visitor.visit_order_by_item(node) {
-        VisitControl::Break => return VisitControl::Break,
-        VisitControl::SkipChildren => return VisitControl::Continue,
-        VisitControl::Continue => {}
+impl OperationNodeWalk for OrderByItemNode {
+    fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {
+        match visitor.visit_order_by_item(self) {
+            VisitControl::Break => return VisitControl::Break,
+            VisitControl::SkipChildren => return VisitControl::Continue,
+            VisitControl::Continue => {}
+        }
+        if let VisitControl::Break = OperationNodeWalk::walk(self.order_by.as_ref(), visitor) {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.direction
+            && let VisitControl::Break = OperationNodeWalk::walk(child.as_ref(), visitor)
+        {
+            return VisitControl::Break;
+        }
+        if let Some(child) = &self.collation
+            && let VisitControl::Break = OperationNodeWalk::walk(child, visitor)
+        {
+            return VisitControl::Break;
+        }
+        VisitControl::Continue
     }
-    if let VisitControl::Break = walk_node_at(visitor, node.order_by.as_ref()) {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.direction
-        && let VisitControl::Break = walk_node_at(visitor, child.as_ref())
-    {
-        return VisitControl::Break;
-    }
-    if let Some(child) = &node.collation
-        && let VisitControl::Break = walk_collate(visitor, child)
-    {
-        return VisitControl::Break;
-    }
-    VisitControl::Continue
 }
