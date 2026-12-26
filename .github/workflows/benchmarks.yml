@@ -1,0 +1,32 @@
+name: Benchmarks
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  benchmark:
+    name: Benchmark Uniquery
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: bencherdev/bencher@main
+
+      - name: Run benchmarks
+        run: |
+          bencher run \
+            --project joatloa-s-project \
+            --key '${{ secrets.BENCHER_API_KEY }}' \
+            --branch main \
+            --testbed ubuntu-latest \
+            --adapter rust_criterion \
+            --github-actions '${{ secrets.GITHUB_TOKEN }}' \
+            "cargo bench"
