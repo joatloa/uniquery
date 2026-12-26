@@ -23,7 +23,7 @@ jobs:
       - name: Run benchmarks
         run: |
           bencher run \
-            --project joatloa-s-project \
+            --project uniquery \
             --key '${{ secrets.BENCHER_API_KEY }}' \
             --branch main \
             --testbed ubuntu-latest \
