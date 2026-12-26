@@ -109,7 +109,7 @@ impl Merge {
         self
     }
 
-    /// Turns the `WITH` clause into `WITH RECURSIVE`. **PostgreSQL does not accept this for `MERGE`**, so compiling it is an error. Use `with` instead.
+    /// Turns the `WITH` clause into `WITH RECURSIVE`. **PostgreSQL does not accept this for `MERGE`**; use `with` instead.
     pub fn with_recursive(mut self) -> Self {
         self.node.with.get_or_insert_with(empty_with).recursive = Some(true);
         self
@@ -431,7 +431,7 @@ impl Merge {
         Cte::from(self).with_materialized(false)
     }
 
-    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error if the statement is incomplete or uses something the dialect lacks.
+    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error only for safety checks, compiler limitations or constructs that cannot be represented faithfully.
     ///
     /// ### Example
     ///

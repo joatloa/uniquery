@@ -236,11 +236,6 @@ fn misuse_does_not_compile() {
         rejected(lit(1).json_get().key("a").into()),
         "JSON from a literal"
     );
-    let backwards = window().rows(FrameBound::UnboundedFollowing, FrameBound::CurrentRow);
-    assert!(
-        rejected(sum("a").over(backwards).into()),
-        "a backwards frame"
-    );
     assert!(rejected(cast(
         col("a"),
         ColumnDataType::Custom("int;".into())

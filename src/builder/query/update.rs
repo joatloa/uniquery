@@ -701,7 +701,7 @@ impl Update {
         Cte::from(self).with_materialized(false)
     }
 
-    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error if the statement is incomplete or uses something the dialect lacks.
+    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error only for safety checks, compiler limitations or constructs that cannot be represented faithfully.
     ///
     /// ### Example
     ///

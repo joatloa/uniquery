@@ -226,7 +226,7 @@ impl Join {
 
     // ----- Apply
 
-    /// Builds a `CROSS APPLY`, as written by SQL Server and Oracle. None of the built-in dialects compiles it, so it is only useful with a custom `SqlCompiler`.
+    /// Builds a `CROSS APPLY`, as written by SQL Server and Oracle. The compiler emits it as written; the database rejects it when unsupported.
     ///
     /// ### Example
     ///
@@ -236,14 +236,14 @@ impl Join {
     ///
     /// let query = Select::from("orders")
     ///     .select("orders.id")
-    ///     .join(Join::cross_apply("order_items(orders.id)"));
-    /// # assert!(query.compile::<PostgresDialect>().is_err());
+    ///     .join(Join::cross_apply("order_items"));
+    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"SELECT "orders"."id" FROM "orders" CROSS APPLY "order_items""#);
     /// ```
     pub fn cross_apply(table: impl IntoTable) -> Self {
         Self::new(JoinType::CrossApply, table, None)
     }
 
-    /// Builds an `OUTER APPLY`, as written by SQL Server and Oracle. None of the built-in dialects compiles it, so it is only useful with a custom `SqlCompiler`.
+    /// Builds an `OUTER APPLY`, as written by SQL Server and Oracle. The compiler emits it as written; the database rejects it when unsupported.
     ///
     /// ### Example
     ///
@@ -253,8 +253,8 @@ impl Join {
     ///
     /// let query = Select::from("orders")
     ///     .select("orders.id")
-    ///     .join(Join::outer_apply("order_items(orders.id)"));
-    /// # assert!(query.compile::<PostgresDialect>().is_err());
+    ///     .join(Join::outer_apply("order_items"));
+    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"SELECT "orders"."id" FROM "orders" OUTER APPLY "order_items""#);
     /// ```
     pub fn outer_apply(table: impl IntoTable) -> Self {
         Self::new(JoinType::OuterApply, table, None)

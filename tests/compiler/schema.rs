@@ -4,7 +4,10 @@ use rusqlite::Connection;
 use uniquery::{
     builder::*,
     compiler::{MysqlDialect, PostgresDialect, SqlCompiler, SqliteDialect},
-    node::{ColumnDataType as Type, OnCommitAction, OnModifyForeignAction, OperationNode},
+    node::{
+        AlterTableColumnAlterationNode, AlterTableNode, ColumnDataType as Type, OnCommitAction,
+        OnModifyForeignAction, OperationNode,
+    },
 };
 
 use crate::run;
@@ -19,6 +22,10 @@ fn pg(statement: impl Into<OperationNode>) -> String {
 
 fn mysql(statement: impl Into<OperationNode>) -> String {
     MysqlDialect::compile_query(&statement.into()).unwrap().sql
+}
+
+fn sqlite(statement: impl Into<OperationNode>) -> String {
+    SqliteDialect::compile_query(&statement.into()).unwrap().sql
 }
 
 /// Compiles for SQLite and runs the statement on `database`.
@@ -352,16 +359,6 @@ fn invalid_definitions_do_not_compile() {
         table(text()).constraint(Constraint::check(col("a").gt(0)).deferrable(true))
     ));
     assert!(fails::<PostgresDialect>(
-        table(text()).as_select(Select::from("u").select("a"))
-    ));
-    assert!(fails::<PostgresDialect>(AlterTable::new("t")));
-    assert!(fails::<PostgresDialect>(
-        AlterTable::new("t").rename_to("u").drop_column("a")
-    ));
-    assert!(fails::<PostgresDialect>(
-        AlterTable::new("t").alter_column("a", |c| c)
-    ));
-    assert!(fails::<PostgresDialect>(
         AlterType::new("m").rename_to("n").if_not_exists()
     ));
     assert!(fails::<PostgresDialect>(
@@ -370,68 +367,131 @@ fn invalid_definitions_do_not_compile() {
 }
 
 #[test]
-fn statements_an_engine_lacks_are_errors() {
-    assert!(fails::<SqliteDialect>(CreateSchema::new("s")));
-    assert!(fails::<SqliteDialect>(CreateType::new("m").as_enum(["a"])));
-    assert!(fails::<MysqlDialect>(DropType::new("m")));
-    assert!(fails::<SqliteDialect>(RefreshMaterializedView::new("v")));
-    assert!(fails::<MysqlDialect>(DropView::new("v").materialized()));
-    assert!(fails::<SqliteDialect>(
-        AlterTable::new("t").alter_column("a", |c| c.set_not_null())
-    ));
-    assert!(fails::<PostgresDialect>(
-        AlterTable::new("t").modify_column(Column::new("a", Type::Text))
-    ));
-    assert!(fails::<PostgresDialect>(
-        CreateTable::new("t").index("i", "a")
-    ));
+fn incomplete_definitions_compile_as_written() {
+    let text = || Column::new("a", Type::Text);
+    assert_eq!(
+        pg(CreateTable::new("t")
+            .column(text())
+            .as_select(Select::from("u").select("a"))),
+        r#"CREATE TABLE "t" ("a" text) AS SELECT "a" FROM "u""#
+    );
+    let ctas = CreateTable::new("copy")
+        .column(Column::new("id", Type::Integer))
+        .constraint(Constraint::unique("id"))
+        .index("ix", "id")
+        .as_select(Select::from("emails").select("email"));
+    assert_eq!(
+        pg(ctas),
+        r#"CREATE TABLE "copy" ("id" integer, UNIQUE ("id"), INDEX "ix" ("id")) AS SELECT "email" FROM "emails""#
+    );
+    assert_eq!(pg(AlterTable::new("t")), r#"ALTER TABLE "t" "#);
+    assert_eq!(
+        pg(AlterTable::new("t").rename_to("u").drop_column("a")),
+        r#"ALTER TABLE "t" RENAME TO "u", DROP COLUMN "a""#
+    );
+    assert_eq!(
+        pg(AlterTable::new("t").alter_column("a", |c| c)),
+        r#"ALTER TABLE "t" ALTER COLUMN "a""#
+    );
+    let node = AlterTableNode {
+        column_alterations: Some(vec![AlterTableColumnAlterationNode::DropIndex(
+            DropIndex::new("i").if_exists().on("t").cascade().build(),
+        )]),
+        ..AlterTable::new("t").build()
+    };
+    assert_eq!(
+        pg(node),
+        r#"ALTER TABLE "t" DROP INDEX IF EXISTS "i" ON "t" CASCADE"#
+    );
 }
 
-// Known gaps: each asserts what should happen and fails today.
-// Run them with `cargo test -- --ignored`.
+#[test]
+fn statements_an_engine_lacks_compile_to_sql() {
+    assert_eq!(sqlite(CreateSchema::new("s")), r#"CREATE SCHEMA "s""#);
+    assert_eq!(
+        sqlite(CreateType::new("m").as_enum(["a"])),
+        r#"CREATE TYPE "m" AS ENUM ('a')"#
+    );
+    assert_eq!(mysql(DropType::new("m")), "DROP TYPE `m`");
+    assert_eq!(
+        sqlite(RefreshMaterializedView::new("v")),
+        r#"REFRESH MATERIALIZED VIEW "v" WITH DATA"#
+    );
+    assert_eq!(
+        mysql(DropView::new("v").materialized()),
+        "DROP MATERIALIZED VIEW `v`"
+    );
+    assert_eq!(
+        sqlite(AlterTable::new("t").alter_column("a", |c| c.set_not_null())),
+        r#"ALTER TABLE "t" ALTER COLUMN "a" SET NOT NULL"#
+    );
+    assert_eq!(
+        pg(AlterTable::new("t").modify_column(Column::new("a", Type::Text))),
+        r#"ALTER TABLE "t" MODIFY COLUMN "a" text"#
+    );
+    assert_eq!(
+        pg(CreateTable::new("t").index("i", "a")),
+        r#"CREATE TABLE "t" (INDEX "i" ("a"))"#
+    );
+}
 
-// -------------------- Dialect Checks --------------------
+// -------------------- Dialect Differences --------------------
 
 #[test]
-fn rejects_sqlite_many_alterations() {
+fn sqlite_many_alterations_compile() {
     let change = AlterTable::new("t").drop_column("a").drop_column("b");
-    assert!(fails::<SqliteDialect>(change));
+    assert_eq!(
+        sqlite(change),
+        r#"ALTER TABLE "t" DROP COLUMN "a", DROP COLUMN "b""#
+    );
 }
 
 #[test]
-fn rejects_sqlite_drop_cascade() {
-    assert!(fails::<SqliteDialect>(DropTable::new("t").cascade()));
+fn sqlite_drop_cascade_compiles() {
+    assert_eq!(
+        sqlite(DropTable::new("t").cascade()),
+        r#"DROP TABLE "t" CASCADE"#
+    );
 }
 
 #[test]
-fn rejects_sqlite_replace_view() {
+fn sqlite_replace_view_compiles() {
     let view = CreateView::new("v")
         .or_replace()
         .as_select(Select::from("t").select("a"));
-    assert!(fails::<SqliteDialect>(view));
+    assert_eq!(
+        sqlite(view),
+        r#"CREATE OR REPLACE VIEW "v" AS SELECT "a" FROM "t""#
+    );
 }
 
 #[test]
-fn rejects_mysql_partial_index() {
+fn mysql_partial_index_compiles() {
     let index = CreateIndex::new("i")
         .on("t")
         .columns("a")
         .where_(col("a").gt(0));
-    assert!(fails::<MysqlDialect>(index));
+    assert_eq!(mysql(index), "CREATE INDEX `i` ON `t` (`a`) WHERE `a` > 0");
 }
 
 #[test]
-fn rejects_column_types_the_engine_lacks() {
+fn column_types_compile_for_every_engine() {
     let table = |kind| CreateTable::new("t").column(Column::new("a", kind));
-    assert!(fails::<PostgresDialect>(table(Type::Blob)));
-    assert!(fails::<MysqlDialect>(table(Type::Jsonb)));
-    assert!(!fails::<SqliteDialect>(table(Type::Blob)));
+    assert_eq!(pg(table(Type::Blob)), r#"CREATE TABLE "t" ("a" blob)"#);
+    assert_eq!(mysql(table(Type::Jsonb)), "CREATE TABLE `t` (`a` jsonb)");
+    assert_eq!(sqlite(table(Type::Blob)), r#"CREATE TABLE "t" ("a" blob)"#);
 }
 
 #[test]
-fn rejects_incomplete_indexes() {
-    assert!(fails::<PostgresDialect>(CreateIndex::new("i").on("t")));
-    assert!(fails::<PostgresDialect>(CreateIndex::new("i").columns("a")));
+fn incomplete_indexes_compile_as_written() {
+    assert_eq!(
+        pg(CreateIndex::new("i").on("t")),
+        r#"CREATE INDEX "i" ON "t""#
+    );
+    assert_eq!(
+        pg(CreateIndex::new("i").columns("a")),
+        r#"CREATE INDEX "i" ("a")"#
+    );
 }
 
 #[test]

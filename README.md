@@ -9,7 +9,7 @@ Uniquery constructs SQL queries as inspectable operation nodes and compiles them
 - Fluent query and schema-management builders, including `CreateTable`, `AlterTable`, and `DropTable`.
 - A shared `Expr` type for values, references, comparisons, functions, and nested expressions.
 - Joins, upserts, merges, window functions, JSON access, and full table definitions.
-- Compile errors, instead of invalid SQL, for many features a dialect lacks.
+- Compile-time safety checks instead of silently dropping unsafe or unrepresentable query parts.
 - Typed conversions for columns, values, and lists, including mixed-type tuples.
 - Parameterized SQL generation for SQLite, MySQL, and PostgreSQL.
 - Reusable compiled query templates.
@@ -154,10 +154,12 @@ let query = AlterTable::new("users")
 
 ### Dialect differences
 
-Compiling returns an error for many features the chosen engine does not have,
-such as `or_ignore()` on PostgreSQL or `for_update()` on SQLite. The check does
-not cover every difference between engines or engine versions, so test your
-queries against the database you use.
+Compiling emits SQL for the chosen dialect, with differences in identifier
+quoting, placeholders and syntax handled by the compiler. It does not reject
+features the chosen engine lacks: for example, `or_ignore()` on PostgreSQL or
+`for_update()` on SQLite is emitted for the database to validate. `CompileError`
+is reserved for safety checks, compiler limitations and constructs that cannot be
+represented faithfully. Test your queries against the database you use.
 
 ### Values versus column references
 

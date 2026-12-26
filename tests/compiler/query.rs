@@ -38,6 +38,14 @@ fn pg(query: impl Into<OperationNode>) -> String {
     PostgresDialect::compile_query(&query.into()).unwrap().sql
 }
 
+fn mysql(query: impl Into<OperationNode>) -> String {
+    MysqlDialect::compile_query(&query.into()).unwrap().sql
+}
+
+fn sqlite(query: impl Into<OperationNode>) -> String {
+    SqliteDialect::compile_query(&query.into()).unwrap().sql
+}
+
 fn fails<D: SqlCompiler>(query: impl Into<OperationNode>) -> bool {
     D::compile_query(&query.into()).is_err()
 }
@@ -366,39 +374,19 @@ fn names_are_quoted_and_never_dropped() {
     ));
 }
 
-// Each of these breaks exactly one rule.
 #[test]
-fn incomplete_statements_do_not_compile() {
-    let none = Vec::<&str>::new;
+fn unrepresentable_statements_do_not_compile() {
+    assert!(fails::<PostgresDialect>(
+        Select::from("t").select("a").lock_of("t")
+    ));
+    assert!(fails::<PostgresDialect>(
+        Insert::into("t").columns("t.a").values(val(1))
+    ));
     let matched = || {
         Merge::into("a")
             .using("b", col("a.i").eq(col("b.i")))
             .when_matched()
     };
-    assert!(fails::<PostgresDialect>(Select::from("t")));
-    assert!(fails::<PostgresDialect>(Insert::into("a")));
-    assert!(fails::<PostgresDialect>(Update::table("a")));
-    assert!(fails::<PostgresDialect>(
-        Insert::into("t").columns(none()).values(val(1))
-    ));
-    assert!(fails::<PostgresDialect>(
-        Insert::into("t").values(Vec::<i64>::new())
-    ));
-    assert!(fails::<PostgresDialect>(
-        Insert::into("t").columns("t.a").values(val(1))
-    ));
-    assert!(fails::<PostgresDialect>(
-        Insert::into("t").columns(("a", "b")).values(val(1))
-    ));
-    assert!(fails::<PostgresDialect>(
-        Delete::from("t").returning(none())
-    ));
-    assert!(fails::<PostgresDialect>(
-        Select::from("t").select("a").lock_of("t")
-    ));
-    assert!(fails::<PostgresDialect>(
-        Merge::into("a").when_matched().then_delete()
-    ));
     assert!(fails::<PostgresDialect>(
         matched().then_update(|update| update)
     ));
@@ -408,115 +396,222 @@ fn incomplete_statements_do_not_compile() {
 }
 
 #[test]
-fn features_an_engine_lacks_are_errors() {
+fn incomplete_statements_compile_as_written() {
+    let none = Vec::<&str>::new;
+    assert_eq!(pg(Select::from("t")), r#"SELECT FROM "t""#);
+    assert_eq!(pg(Insert::into("a")), r#"INSERT INTO "a""#);
+    assert_eq!(pg(Update::table("a")), r#"UPDATE "a" SET "#);
+    assert_eq!(
+        pg(Insert::into("t").columns(none()).values(val(1))),
+        r#"INSERT INTO "t" () VALUES ($1)"#
+    );
+    assert_eq!(
+        pg(Insert::into("t").values(Vec::<i64>::new())),
+        r#"INSERT INTO "t" VALUES ()"#
+    );
+    assert_eq!(
+        pg(Insert::into("t").columns(("a", "b")).values(val(1))),
+        r#"INSERT INTO "t" ("a", "b") VALUES ($1)"#
+    );
+    assert_eq!(
+        pg(Delete::from("t").returning(none())),
+        r#"DELETE FROM "t" RETURNING "#
+    );
+    assert_eq!(
+        pg(Merge::into("a").when_matched().then_delete()),
+        r#"MERGE INTO "a" WHEN MATCHED THEN DELETE"#
+    );
+}
+
+#[test]
+fn features_an_engine_lacks_compile_to_sql() {
     let one = || Insert::into("t").columns("a").values(val(1));
     let select = || Select::from("t").select("a");
 
-    assert!(fails::<PostgresDialect>(one().or_ignore()));
-    assert!(fails::<PostgresDialect>(one().replace()));
-    assert!(fails::<PostgresDialect>(
-        one().on_duplicate_key_update("a", 1)
-    ));
-    assert!(fails::<MysqlDialect>(one().or_replace()));
-    assert!(fails::<MysqlDialect>(one().on_conflict("a").do_nothing()));
-    assert!(fails::<MysqlDialect>(one().returning("a")));
-    assert!(fails::<MysqlDialect>(select().full_join("u", lit(true))));
-    assert!(fails::<SqliteDialect>(select().for_update()));
-    assert!(fails::<SqliteDialect>(select().distinct_on("a")));
-    assert!(fails::<SqliteDialect>(select().cross_join_lateral("u")));
-    assert!(fails::<SqliteDialect>(
-        select().where_(col("a").ilike("x%"))
-    ));
-    assert!(fails::<PostgresDialect>(
-        select().join(Join::cross_apply("u"))
-    ));
-    assert!(fails::<PostgresDialect>(
-        Update::table("t").set("a", 1).limit(1)
-    ));
+    assert_eq!(
+        pg(one().or_ignore()),
+        r#"INSERT IGNORE INTO "t" ("a") VALUES ($1)"#
+    );
+    assert_eq!(pg(one().replace()), r#"REPLACE INTO "t" ("a") VALUES ($1)"#);
+    assert_eq!(
+        pg(one().on_duplicate_key_update("a", 1)),
+        r#"INSERT INTO "t" ("a") VALUES ($1) ON DUPLICATE KEY UPDATE "a" = $2"#
+    );
+    assert_eq!(
+        mysql(one().or_replace()),
+        "INSERT REPLACE INTO `t` (`a`) VALUES (?)"
+    );
+    assert_eq!(
+        mysql(one().on_conflict("a").do_nothing()),
+        "INSERT INTO `t` (`a`) VALUES (?) ON CONFLICT (`a`) DO NOTHING"
+    );
+    assert_eq!(
+        mysql(one().returning("a")),
+        "INSERT INTO `t` (`a`) VALUES (?) RETURNING `a`"
+    );
+    assert_eq!(
+        mysql(select().full_join("u", lit(true))),
+        "SELECT `a` FROM `t` FULL JOIN `u` ON TRUE"
+    );
+    assert_eq!(
+        sqlite(select().for_update()),
+        r#"SELECT "a" FROM "t" FOR UPDATE"#
+    );
+    assert_eq!(
+        sqlite(select().distinct_on("a")),
+        r#"SELECT DISTINCT ON ("a") "a" FROM "t""#
+    );
+    assert_eq!(
+        sqlite(select().cross_join_lateral("u")),
+        r#"SELECT "a" FROM "t" CROSS JOIN LATERAL "u""#
+    );
+    assert_eq!(
+        sqlite(select().where_(col("a").ilike("x%"))),
+        r#"SELECT "a" FROM "t" WHERE "a" ILIKE ?"#
+    );
+    assert_eq!(
+        pg(select().join(Join::cross_apply("u"))),
+        r#"SELECT "a" FROM "t" CROSS APPLY "u""#
+    );
+    assert_eq!(
+        pg(select().join(Join::outer_apply("u"))),
+        r#"SELECT "a" FROM "t" OUTER APPLY "u""#
+    );
+    assert_eq!(
+        pg(Update::table("t").set("a", 1).limit(1)),
+        r#"UPDATE "t" SET "a" = $1 LIMIT $2"#
+    );
 }
 
-// Known gaps: each asserts what should happen and fails today.
-// Run them with `cargo test -- --ignored`.
-
-// -------------------- Dialect Checks --------------------
+// -------------------- Dialect Differences --------------------
 
 #[test]
-fn rejects_sqlite_delete_using() {
-    assert!(fails::<SqliteDialect>(Delete::from("a").using("b")));
+fn sqlite_delete_using_compiles() {
+    assert_eq!(
+        sqlite(Delete::from("a").using("b")),
+        r#"DELETE FROM "a" USING "b""#
+    );
 }
 
 #[test]
-fn rejects_sqlite_explain_analyze() {
-    let query = Select::from("t").select("a").explain_analyze();
-    assert!(fails::<SqliteDialect>(query));
+fn sqlite_explain_analyze_compiles() {
+    assert_eq!(
+        sqlite(Select::from("t").select("a").explain_analyze()),
+        r#"EXPLAIN ANALYZE SELECT "a" FROM "t""#
+    );
 }
 
 #[test]
-fn rejects_fetch_first() {
+fn fetch_first_compiles() {
     let query = || Select::from("t").select("a").fetch_first(1);
-    assert!(fails::<SqliteDialect>(query()));
-    assert!(fails::<MysqlDialect>(query()));
+    assert_eq!(
+        sqlite(query()),
+        r#"SELECT "a" FROM "t" FETCH NEXT ? ROWS ONLY"#
+    );
+    assert_eq!(mysql(query()), "SELECT `a` FROM `t` FETCH NEXT ? ROWS ONLY");
 }
 
 #[test]
-fn rejects_offset_without_limit() {
+fn offset_without_limit_compiles() {
     let query = || Select::from("t").select("a").offset(1);
-    assert!(fails::<SqliteDialect>(query()));
-    assert!(fails::<MysqlDialect>(query()));
+    assert_eq!(sqlite(query()), r#"SELECT "a" FROM "t" OFFSET ?"#);
+    assert_eq!(mysql(query()), "SELECT `a` FROM `t` OFFSET ?");
 }
 
 #[test]
-fn rejects_mysql_default_values() {
-    assert!(fails::<MysqlDialect>(Insert::into("t").default_values()));
+fn mysql_default_values_compiles() {
+    assert_eq!(
+        mysql(Insert::into("t").default_values()),
+        "INSERT INTO `t` DEFAULT VALUES"
+    );
 }
 
 #[test]
-fn rejects_mysql_update_from_and_full_table_delete_using() {
-    let update = Update::table("a").from("b").set("n", 1);
-    assert!(fails::<MysqlDialect>(update));
-    assert!(fails::<MysqlDialect>(Delete::from("a").using("b")));
-    assert!(!fails::<MysqlDialect>(Delete::from("a").using(("a", "b"))));
-    assert!(fails::<PostgresDialect>(
-        Delete::from("a").and_from("b").using("c")
-    ));
+fn mysql_multi_table_forms_compile() {
+    assert_eq!(
+        mysql(Update::table("a").from("b").set("n", 1)),
+        "UPDATE `a` SET `n` = ? FROM `b`"
+    );
+    assert_eq!(
+        mysql(Delete::from("a").using("b")),
+        "DELETE FROM `a` USING `b`"
+    );
+    assert_eq!(
+        mysql(Delete::from("a").using(("a", "b"))),
+        "DELETE FROM `a` USING `a`, `b`"
+    );
+    assert_eq!(
+        pg(Delete::from("a").and_from("b").using("c")),
+        r#"DELETE FROM "a", "b" USING "c""#
+    );
 }
 
 #[test]
-fn rejects_data_changes_inside_with() {
+fn data_changes_inside_with_compile() {
     let query = || Select::from("t").select("a").with("w", Delete::from("u"));
-    assert!(fails::<MysqlDialect>(query()));
-    assert!(fails::<SqliteDialect>(query()));
-    assert!(!fails::<PostgresDialect>(query()));
+    assert_eq!(
+        mysql(query()),
+        "WITH `w` AS (DELETE FROM `u`) SELECT `a` FROM `t`"
+    );
+    assert_eq!(
+        sqlite(query()),
+        r#"WITH "w" AS (DELETE FROM "u") SELECT "a" FROM "t""#
+    );
+    assert_eq!(
+        pg(query()),
+        r#"WITH "w" AS (DELETE FROM "u") SELECT "a" FROM "t""#
+    );
 }
 
 #[test]
-fn rejects_statements_that_contradict_themselves() {
+fn conflicting_clauses_compile_as_written() {
     let select = || Select::from("t").select("a");
-    assert!(fails::<PostgresDialect>(select().skip_locked()));
-    assert!(fails::<PostgresDialect>(select().limit(1).fetch_first(1)));
-    assert!(fails::<PostgresDialect>(select().distinct().for_update()));
+    assert_eq!(
+        pg(select().skip_locked()),
+        r#"SELECT "a" FROM "t" SKIP LOCKED"#
+    );
+    assert_eq!(
+        pg(select().limit(1).fetch_first(1)),
+        r#"SELECT "a" FROM "t" LIMIT $1 FETCH NEXT $2 ROWS ONLY"#
+    );
+    assert_eq!(
+        pg(select().distinct().for_update()),
+        r#"SELECT DISTINCT "a" FROM "t" FOR UPDATE"#
+    );
     let merge = Merge::into("a")
         .using("b", col("a.id").eq(col("b.id")))
         .when_matched()
         .then_delete()
         .with("w", select())
         .with_recursive();
-    assert!(fails::<PostgresDialect>(merge));
+    assert_eq!(
+        pg(merge),
+        r#"WITH RECURSIVE "w" AS (SELECT "a" FROM "t") MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN MATCHED THEN DELETE"#
+    );
 }
 
 #[test]
-fn rejects_mysql_expressions_it_cannot_run() {
+fn mysql_expressions_compile_as_written() {
     let select = |expression: Expr| Select::from("t").select(expression.as_("x"));
-    assert!(fails::<MysqlDialect>(select(col("a").is_distinct_from(1))));
-    assert!(fails::<MysqlDialect>(select(cast(
-        col("a"),
-        ColumnDataType::Text
-    ))));
-    assert!(fails::<MysqlDialect>(
-        Select::from("t")
-            .select("a")
-            .order_by(col("a").nulls_last())
-    ));
+    assert_eq!(
+        mysql(select(col("a").is_distinct_from(1))),
+        "SELECT `a` IS DISTINCT FROM ? AS `x` FROM `t`"
+    );
+    assert_eq!(
+        mysql(select(cast(col("a"), ColumnDataType::Text))),
+        "SELECT CAST(`a` AS text) AS `x` FROM `t`"
+    );
+    assert_eq!(
+        mysql(
+            Select::from("t")
+                .select("a")
+                .order_by(col("a").nulls_last())
+        ),
+        "SELECT `a` FROM `t` ORDER BY `a` NULLS LAST"
+    );
     let ids = Select::from("u").select("id").limit(1);
-    assert!(fails::<MysqlDialect>(select(col("a").in_(ids))));
+    assert_eq!(
+        mysql(select(col("a").in_(ids))),
+        "SELECT `a` IN (SELECT `id` FROM `u` LIMIT ?) AS `x` FROM `t`"
+    );
 }

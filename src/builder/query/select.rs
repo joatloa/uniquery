@@ -172,7 +172,7 @@ impl Select {
 
     // ----- Selections
 
-    /// Adds items to the select list: columns, expressions, aliases or `*`. Repeated calls append. A query needs at least one selection to compile.
+    /// Adds items to the select list: columns, expressions, aliases or `*`. Repeated calls append.
     ///
     /// ### Example
     ///
@@ -1234,7 +1234,7 @@ impl Select {
         Cte::from(self).with_materialized(false)
     }
 
-    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error if the statement is incomplete or uses something the dialect lacks.
+    /// Compiles the statement into SQL and bound parameters for a dialect. Returns an error only for safety checks, compiler limitations or constructs that cannot be represented faithfully.
     ///
     /// ### Example
     ///
