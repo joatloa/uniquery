@@ -24,6 +24,8 @@
 //! # Ok::<(), uniquery::compiler::CompileError>(())
 //! ```
 //!
+//! When the database is only known at run time, use [`DialectKind`].
+//!
 //! To add a dialect, implement [`Dialect`] and [`OperationNodeVisitor`] for
 //! its state type, then set [`SqlCompiler::State`] to that type in the
 //! [`SqlCompiler`] implementation.
@@ -33,9 +35,11 @@
 
 pub mod dialects;
 mod error;
+mod kind;
 mod shared;
 mod sql;
 
 pub use dialects::{MysqlDialect, PostgresDialect, SqliteDialect};
 pub use error::{BindError, CompileError};
+pub use kind::DialectKind;
 pub use shared::{CompiledQuery, CompiledQueryTemplate, Dialect, SqlCompiler};

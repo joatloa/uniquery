@@ -1,6 +1,7 @@
 //! Which SQL, parameters or errors come out. SQLite output is also run
 //! against an in-memory database; PostgreSQL and MySQL are compared as text.
 
+mod dialect_kind;
 mod docs;
 mod expr;
 mod query;

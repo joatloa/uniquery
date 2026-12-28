@@ -39,13 +39,13 @@ Uniquery constructs SQL queries as inspectable operation nodes and compiles them
 
 ```toml
 [dependencies]
-uniquery = "0.2"
+uniquery = "0.2.1"
 ```
 
 Optional value integrations are enabled explicitly:
 
 ```toml
-uniquery = { version = "0.2", features = ["chrono", "uuid", "decimal", "json"] }
+uniquery = { version = "0.2.1", features = ["chrono", "uuid", "decimal", "json"] }
 ```
 
 ## Quick start

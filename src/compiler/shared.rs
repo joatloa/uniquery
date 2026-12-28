@@ -78,8 +78,8 @@ pub trait SqlCompiler {
         }
 
         Ok(CompiledQuery {
-            sql: compiler.sql().to_owned(),
-            parameters: compiler.parameters().to_vec(),
+            sql: std::mem::take(compiler.sql_mut()),
+            parameters: std::mem::take(compiler.parameters_mut()),
         })
     }
     /// Compiles the AST once into reusable SQL with positional parameter slots.
