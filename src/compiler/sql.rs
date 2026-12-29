@@ -1,3 +1,5 @@
+// -------------------- Default SQL Dialect --------------------
+
 macro_rules! impl_default_sql_dialect {
     ($dialect:ty, dialect: $dialect_overrides:block, visitor: $visitor_overrides:block) => {
         redundancy::reimpl! {
@@ -6,7 +8,7 @@ macro_rules! impl_default_sql_dialect {
                 fn visit_identifier(&mut self, node: &IdentifierNode) -> VisitControl {
                     if node.name.is_empty() { self.set_error("empty or invalid identifier"); }
                     self.append(self.left_identifier_wrapper());
-                    self.append(&self.sanitize_identifier(&node.name));
+                    self.append_identifier(&node.name);
                     self.append(self.right_identifier_wrapper());
 
                     VisitControl::SkipChildren
@@ -75,9 +77,7 @@ macro_rules! impl_default_sql_dialect {
                     if node.immediate == Some(true) || self.inline_depth > 0 {
                         self.append_literal(&node.value);
                     } else {
-                        self.parameters_mut().push(node.value.clone());
-                        let placeholder = self.parameter_placeholder();
-                        self.append(&placeholder);
+                        self.bind_value(&node.value);
                     }
                     VisitControl::SkipChildren
                 }
@@ -98,9 +98,7 @@ macro_rules! impl_default_sql_dialect {
                         if self.inline_depth > 0 {
                             self.append_literal(value);
                         } else {
-                            self.parameters_mut().push(value.clone());
-                            let placeholder = self.parameter_placeholder();
-                            self.append(&placeholder);
+                            self.bind_value(value);
                         }
                     }
                     self.append(")");
@@ -153,7 +151,7 @@ macro_rules! impl_default_sql_dialect {
                 }
 
                 fn visit_operator(&mut self, node: &OperatorNode) -> VisitControl {
-                    self.append(&node.operator.as_str().to_ascii_uppercase());
+                    self.append_uppercase(node.operator.as_str());
                     VisitControl::SkipChildren
                 }
 
@@ -376,7 +374,7 @@ macro_rules! impl_default_sql_dialect {
                     if let Some(whens) = &node.whens { for when in whens { self.append(" "); self.emit(when); } }
                     if let Some(returning) = &node.returning { self.append(" "); self.emit(returning); }
                     if let Some(output) = &node.output { self.append(" "); self.emit(output); }
-                    if let Some(modifiers) = &node.end_modifiers { for (index, modifier) in modifiers.iter().enumerate() { if index > 0 { self.append(" "); } self.emit_op(modifier); } }
+                    if let Some(modifiers) = &node.end_modifiers { for modifier in modifiers { self.append(" "); self.emit_op(modifier); } }
                     VisitControl::SkipChildren
                 }
 
@@ -582,7 +580,7 @@ macro_rules! impl_default_sql_dialect {
                 }
 
                 fn visit_or_action(&mut self, node: &OrActionNode) -> VisitControl {
-                    self.append(&node.action.to_ascii_uppercase()); VisitControl::SkipChildren
+                    self.append_uppercase(&node.action); VisitControl::SkipChildren
                 }
 
                 fn visit_column_update(&mut self, node: &ColumnUpdateNode) -> VisitControl {
@@ -1056,6 +1054,15 @@ macro_rules! impl_default_sql_dialect {
                 fn append(&mut self, value: &str) {
                     self.sql.push_str(value);
                 }
+                fn append_identifier(&mut self, identifier: &str) {
+                    let quotes = [self.left_identifier_wrapper(), self.right_identifier_wrapper()];
+                    if quotes.iter().any(|quote| identifier.contains(quote)) {
+                        let sanitized = self.sanitize_identifier(identifier);
+                        self.append(&sanitized);
+                    } else {
+                        self.append(identifier);
+                    }
+                }
                 fn num_parameters(&self) -> usize {
                     self.parameters.len()
                 }
@@ -1096,8 +1103,47 @@ macro_rules! impl_default_sql_dialect {
 
         }
 
+        impl $dialect {
+            /// Binds `value` and writes its placeholder.
+            fn bind_value(&mut self, value: &SqlValue) {
+                self.parameters.push(match &mut self.taken {
+                    // Moved in by `compile_query_owned`, once rendering is done.
+                    Some(taken) => {
+                        taken.push(std::ptr::from_ref(value).addr());
+                        SqlValue::Null
+                    }
+                    None => value.clone(),
+                });
+                self.append_placeholder();
+            }
+
+            fn append_uppercase(&mut self, keyword: &str) {
+                let start = self.sql.len();
+                self.sql.push_str(keyword);
+                self.sql[start..].make_ascii_uppercase();
+            }
+        }
+
         impl crate::compiler::SqlCompiler for $dialect {
             type State = Self;
+
+            fn compile_query_owned(
+                mut root: OperationNode,
+            ) -> Result<crate::compiler::CompiledQuery, crate::compiler::CompileError> {
+                let mut state = Self { taken: Some(Vec::new()), ..Self::default() };
+                let _ = root.walk(&mut state);
+                if let Some(error) = state.error {
+                    return Err(crate::compiler::CompileError(error));
+                }
+                if let Some(taken) = state.taken {
+                    crate::compiler::shared::move_values(&mut root, &taken, &mut state.parameters)?;
+                }
+
+                Ok(crate::compiler::CompiledQuery {
+                    sql: state.sql,
+                    parameters: state.parameters,
+                })
+            }
         }
     };
 }

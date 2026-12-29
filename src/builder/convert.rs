@@ -4,6 +4,7 @@ use super::expr::{Aliased, Expr, SortKey, Star, table};
 use crate::node::{
     ColumnNode, IdentifierNode, OperationNode, ReferenceColumnNode, ReferenceNode, SelectAllNode,
     SelectionExpressionNode, SelectionNode, SqlValue, TableNode, ValueNode,
+    value::sql_value::with_value_types,
 };
 
 // -------------------- Conversion traits --------------------
@@ -22,10 +23,13 @@ pub trait IntoExpr {
 /// `Some(x)` and `None::<T>` work. A bare `None` cannot be inferred; use
 /// [`null`].
 ///
-/// `u8`, `u64`, `usize`, `u128` and `i128` are not accepted:
+/// `u64` and `usize` become [`SqlValue::UInt`], so no value is truncated.
+///
+/// `u128` and `i128` are not accepted. Neither is `u8`, because `Vec<u8>` is a
+/// bytes value and not a list; use `SqlValue::from(1u8)`:
 ///
 /// ```compile_fail
-/// uniquery::builder::expr::col("a").eq(1u64);
+/// uniquery::builder::expr::col("a").eq(1u8);
 /// ```
 /// ```compile_fail
 /// uniquery::builder::expr::col("a").eq(None);
@@ -208,50 +212,16 @@ impl IntoValue for SqlValue {
 }
 
 macro_rules! value {
-    ($ty:ty, $convert:expr) => {
+    ($($ty:ty => $convert:expr),+ $(,)?) => {$(
         impl IntoValue for $ty {
             fn into_value(self) -> Expr {
-                let value: SqlValue = ($convert)(self);
-                Expr(ValueNode::from(value).into())
+                SqlValue::from(self).into_value()
             }
         }
-    };
+    )+};
 }
 
-value!(bool, SqlValue::Bool);
-value!(i8, |value: i8| SqlValue::Int(value as i64));
-value!(i16, |value: i16| SqlValue::Int(value as i64));
-value!(i32, |value: i32| SqlValue::Int(value as i64));
-value!(i64, SqlValue::Int);
-value!(u16, |value: u16| SqlValue::Int(value as i64));
-value!(u32, |value: u32| SqlValue::Int(value as i64));
-value!(f32, |value: f32| SqlValue::Float(value as f64));
-value!(f64, SqlValue::Float);
-value!(&str, |value: &str| SqlValue::Text(value.to_owned()));
-value!(String, SqlValue::Text);
-value!(Vec<u8>, SqlValue::Bytes);
-value!(&[u8], |value: &[u8]| SqlValue::Bytes(value.to_vec()));
-
-#[cfg(feature = "decimal")]
-value!(rust_decimal::Decimal, SqlValue::Decimal);
-#[cfg(feature = "uuid")]
-value!(uuid::Uuid, SqlValue::Uuid);
-#[cfg(feature = "json")]
-value!(serde_json::Value, SqlValue::Json);
-#[cfg(feature = "chrono")]
-value!(chrono::NaiveDate, SqlValue::Date);
-#[cfg(feature = "chrono")]
-value!(chrono::NaiveTime, SqlValue::Time);
-#[cfg(feature = "chrono")]
-value!(chrono::NaiveDateTime, SqlValue::Timestamp);
-#[cfg(feature = "chrono")]
-value!(chrono::DateTime<chrono::Utc>, SqlValue::TimestampTz);
-
-impl IntoValue for &String {
-    fn into_value(self) -> Expr {
-        self.as_str().into_value()
-    }
-}
+with_value_types!(value);
 
 impl<T: IntoValue> IntoValue for Option<T> {
     fn into_value(self) -> Expr {

@@ -28,6 +28,18 @@ macro_rules! schema_statement {
             ) -> Result<crate::compiler::CompiledQuery, crate::compiler::CompileError> {
                 D::compile_query(&self.node)
             }
+
+            /// Compiles the statement for a dialect chosen at run time.
+            ///
+            /// # Errors
+            ///
+            /// As [`compile`](Self::compile).
+            pub fn compile_with(
+                &self,
+                dialect: crate::compiler::DialectKind,
+            ) -> Result<crate::compiler::CompiledQuery, crate::compiler::CompileError> {
+                dialect.compile(&self.node)
+            }
         }
 
         impl From<$node> for $ty {

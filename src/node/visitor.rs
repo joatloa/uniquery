@@ -11,6 +11,8 @@ use super::{
     schema::*, value::*,
 };
 
+// -------------------- Visit Control --------------------
+
 /// Controls how traversal proceeds after a visit hook returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisitControl {
@@ -22,11 +24,14 @@ pub enum VisitControl {
     Break,
 }
 
+// -------------------- Visitor --------------------
+
 /// Typed visitor over all 100 node types.
 ///
 /// Every hook defaults to returning [`VisitControl::Continue`]; the walker
 /// then traverses children automatically in source field order.
 pub trait OperationNodeVisitor {
+    // ----- Identifiers and references
     /// Visits a [`IdentifierNode`] node.
     fn visit_identifier(&mut self, _node: &IdentifierNode) -> VisitControl {
         VisitControl::Continue
@@ -67,6 +72,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Values
     /// Visits a [`ValueNode`] node.
     fn visit_value(&mut self, _node: &ValueNode) -> VisitControl {
         VisitControl::Continue
@@ -97,6 +103,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Expressions
     /// Visits a [`AndNode`] node.
     fn visit_and(&mut self, _node: &AndNode) -> VisitControl {
         VisitControl::Continue
@@ -177,6 +184,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- JSON
     /// Visits a [`JSONReferenceNode`] node.
     fn visit_json_reference(&mut self, _node: &JSONReferenceNode) -> VisitControl {
         VisitControl::Continue
@@ -197,6 +205,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Statements
     /// Visits a [`SelectQueryNode`] node.
     fn visit_select_query(&mut self, _node: &SelectQueryNode) -> VisitControl {
         VisitControl::Continue
@@ -222,6 +231,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Query clauses
     /// Visits a [`SelectionNode`] node.
     fn visit_selection(&mut self, _node: &SelectionNode) -> VisitControl {
         VisitControl::Continue
@@ -370,6 +380,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Tables and columns
     /// Visits a [`CreateTableNode`] node.
     fn visit_create_table(&mut self, _node: &CreateTableNode) -> VisitControl {
         VisitControl::Continue
@@ -395,6 +406,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Constraints and indexes
     /// Visits a [`CreateIndexNode`] node.
     fn visit_create_index(&mut self, _node: &CreateIndexNode) -> VisitControl {
         VisitControl::Continue
@@ -435,6 +447,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Schemas and table changes
     /// Visits a [`CreateSchemaNode`] node.
     fn visit_create_schema(&mut self, _node: &CreateSchemaNode) -> VisitControl {
         VisitControl::Continue
@@ -485,6 +498,7 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 
+    // ----- Views and types
     /// Visits a [`CreateViewNode`] node.
     fn visit_create_view(&mut self, _node: &CreateViewNode) -> VisitControl {
         VisitControl::Continue
@@ -533,6 +547,8 @@ pub trait OperationNodeVisitor {
         VisitControl::Continue
     }
 }
+
+// -------------------- Traversal --------------------
 
 /// An operation node that can be walked directly by shared reference.
 ///

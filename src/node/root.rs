@@ -6,6 +6,8 @@
 
 use super::OperationNode;
 
+// -------------------- Root Kind --------------------
+
 /// The 19 operation-node kinds accepted at the root of a compiled query.
 #[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -108,6 +110,8 @@ impl RootKind {
         }
     }
 }
+
+// -------------------- Root Detection --------------------
 
 impl OperationNode {
     /// Returns this node's root classification, if it is a root node.

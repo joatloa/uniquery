@@ -1,5 +1,6 @@
 use crate::node::{
     OnModifyForeignAction, OperationNode, SetOperationNode, SetOperator, SqlValue,
+    values_mut::ValuesMut,
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
@@ -58,6 +59,47 @@ pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Moves the bound values out of `root` into `parameters`.
+///
+/// `addresses` identifies the value of each parameter. It stays valid because
+/// the tree was not moved or changed since it was recorded.
+pub(super) fn move_values(
+    root: &mut OperationNode,
+    addresses: &[usize],
+    parameters: &mut [SqlValue],
+) -> Result<(), CompileError> {
+    if addresses.is_empty() {
+        return Ok(());
+    }
+
+    let mut moved = vec![false; addresses.len()];
+    // Values are mostly rendered in field order, so the next one usually follows
+    // the last one found.
+    let mut next = 0;
+    root.values_mut(&mut |value| {
+        let address = std::ptr::from_ref(value).addr();
+        let found = (next..addresses.len())
+            .chain(0..next)
+            .find(|&index| addresses[index] == address);
+        if let Some(index) = found {
+            parameters[index] = std::mem::replace(value, SqlValue::Null);
+            moved[index] = true;
+            next = index + 1;
+        }
+    });
+
+    // A value that was rendered more than once has been moved only once.
+    for index in 0..addresses.len() {
+        if !moved[index] {
+            let original = (0..addresses.len())
+                .find(|&other| moved[other] && addresses[other] == addresses[index])
+                .ok_or_else(|| CompileError("a bound value was lost".into()))?;
+            parameters[index] = parameters[original].clone();
+        }
+    }
+    Ok(())
+}
+
 // -------------------- Compiler API --------------------
 
 /// Compiles operation nodes using a dialect-specific state implementation.
@@ -82,6 +124,16 @@ pub trait SqlCompiler {
             parameters: std::mem::take(compiler.parameters_mut()),
         })
     }
+
+    /// Like [`compile_query`](Self::compile_query), for a tree that is not
+    /// needed afterwards.
+    ///
+    /// The built-in dialects move the bound values out of the tree. The default
+    /// implementation clones them.
+    fn compile_query_owned(root: OperationNode) -> Result<CompiledQuery, CompileError> {
+        Self::compile_query(&root)
+    }
+
     /// Compiles the AST once into reusable SQL with positional parameter slots.
     ///
     /// The values present in the AST determine the SQL's parameter layout and
@@ -122,6 +174,21 @@ pub trait Dialect {
     }
     fn parameter_placeholder(&self) -> String {
         format!("${}", self.parameters().len())
+    }
+    /// Writes the placeholder of the parameter that was bound last.
+    ///
+    /// The default writes [`parameter_placeholder`](Self::parameter_placeholder).
+    /// Override it as well to avoid allocating a string per parameter.
+    fn append_placeholder(&mut self) {
+        let placeholder = self.parameter_placeholder();
+        self.append(&placeholder);
+    }
+    /// Writes `identifier`, escaped but without its quotes.
+    ///
+    /// The default writes [`sanitize_identifier`](Self::sanitize_identifier).
+    fn append_identifier(&mut self, identifier: &str) {
+        let sanitized = self.sanitize_identifier(identifier);
+        self.append(&sanitized);
     }
     fn auto_increment(&self) -> &'static str {
         "AUTO_INCREMENT"
@@ -192,6 +259,7 @@ pub trait Dialect {
             SqlValue::Null => "NULL".to_owned(),
             SqlValue::Bool(v) => if *v { "TRUE" } else { "FALSE" }.to_owned(),
             SqlValue::Int(v) => v.to_string(),
+            SqlValue::UInt(v) => v.to_string(),
             SqlValue::Float(v) if v.is_finite() => v.to_string(),
             SqlValue::Float(_) => return self.set_error("a literal float must be finite"),
             SqlValue::Text(v) => format!("'{}'", self.sanitize_string_literal(v)),

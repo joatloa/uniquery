@@ -6,6 +6,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Delete Query Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeleteQueryNode {
     pub from: FromNode,
@@ -27,6 +29,8 @@ impl From<DeleteQueryNode> for OperationNode {
         Self::DeleteQueryNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for DeleteQueryNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

@@ -1,5 +1,7 @@
 //! Operators referenced by operator nodes.
 
+// -------------------- Operator --------------------
+
 /// The complete Kysely 0.29.10 `Operator` union.
 ///
 /// This includes comparison, arithmetic, concatenation, JSON access, unary,

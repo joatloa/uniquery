@@ -1,6 +1,8 @@
 //! Which SQL, parameters or errors come out. SQLite output is also run
 //! against an in-memory database; PostgreSQL and MySQL are compared as text.
 
+#[path = "../common/mod.rs"]
+mod common;
 mod dialect_kind;
 mod docs;
 mod expr;
@@ -16,6 +18,7 @@ fn bind(value: &SqlValue) -> Value {
         SqlValue::Null => Value::Null,
         SqlValue::Bool(value) => Value::Integer((*value).into()),
         SqlValue::Int(value) => Value::Integer(*value),
+        SqlValue::UInt(value) => Value::Integer((*value).try_into().unwrap()),
         SqlValue::Float(value) => Value::Real(*value),
         SqlValue::Text(value) => Value::Text(value.clone()),
         SqlValue::Bytes(value) => Value::Blob(value.clone()),

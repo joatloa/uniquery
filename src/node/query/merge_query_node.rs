@@ -6,6 +6,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Merge Query Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MergeQueryNode {
     pub into: MergeTargetNode,
@@ -24,6 +26,8 @@ impl From<MergeQueryNode> for OperationNode {
         Self::MergeQueryNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for MergeQueryNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

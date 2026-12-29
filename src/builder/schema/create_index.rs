@@ -7,6 +7,8 @@ use crate::{
     node::{CreateIndexNode, OperationNode, RawNode},
 };
 
+// -------------------- Create Index --------------------
+
 /// Builds `CREATE INDEX`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateIndex {
@@ -89,6 +91,8 @@ impl CreateIndex {
         self.node
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<CreateIndex> for OperationNode {
     fn from(builder: CreateIndex) -> Self {

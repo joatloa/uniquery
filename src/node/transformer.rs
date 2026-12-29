@@ -13,6 +13,7 @@ use super::{
 
 /// Typed, consuming transformer over all 100 node types.
 pub trait OperationNodeTransformer {
+    // ----- Entry Point
     /// Dispatches an owned [`OperationNode`] to its typed transform hook.
     fn transform_operation_node(&mut self, node: OperationNode) -> OperationNode {
         match node {
@@ -283,6 +284,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Helpers
     /// Transforms a vector of arbitrary operation nodes in order.
     fn transform_node_vec(&mut self, nodes: Vec<OperationNode>) -> Vec<OperationNode> {
         nodes
@@ -464,6 +466,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Identifiers and references
     /// Transforms a [`IdentifierNode`] node.
     fn transform_identifier(&mut self, node: IdentifierNode) -> IdentifierNode {
         self.default_transform_identifier(node)
@@ -566,6 +569,7 @@ pub trait OperationNodeTransformer {
         node
     }
 
+    // ----- Values
     /// Transforms a [`ValueNode`] node.
     fn transform_value(&mut self, node: ValueNode) -> ValueNode {
         self.default_transform_value(node)
@@ -649,6 +653,7 @@ pub trait OperationNodeTransformer {
         node
     }
 
+    // ----- Expressions
     /// Transforms a [`AndNode`] node.
     fn transform_and(&mut self, node: AndNode) -> AndNode {
         self.default_transform_and(node)
@@ -888,6 +893,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- JSON
     /// Transforms a [`JSONReferenceNode`] node.
     fn transform_json_reference(&mut self, node: JSONReferenceNode) -> JSONReferenceNode {
         self.default_transform_json_reference(node)
@@ -954,6 +960,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Statements
     /// Transforms a [`SelectQueryNode`] node.
     fn transform_select_query(&mut self, node: SelectQueryNode) -> SelectQueryNode {
         self.default_transform_select_query(node)
@@ -1128,6 +1135,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Query clauses
     /// Transforms a [`SelectionNode`] node.
     fn transform_selection(&mut self, node: SelectionNode) -> SelectionNode {
         self.default_transform_selection(node)
@@ -1559,6 +1567,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Tables and columns
     /// Transforms a [`CreateTableNode`] node.
     fn transform_create_table(&mut self, node: CreateTableNode) -> CreateTableNode {
         self.default_transform_create_table(node)
@@ -1669,6 +1678,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Constraints and indexes
     /// Transforms a [`CreateIndexNode`] node.
     fn transform_create_index(&mut self, node: CreateIndexNode) -> CreateIndexNode {
         self.default_transform_create_index(node)
@@ -1826,6 +1836,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Schemas and table changes
     /// Transforms a [`CreateSchemaNode`] node.
     fn transform_create_schema(&mut self, node: CreateSchemaNode) -> CreateSchemaNode {
         self.default_transform_create_schema(node)
@@ -1981,6 +1992,7 @@ pub trait OperationNodeTransformer {
         }
     }
 
+    // ----- Views and types
     /// Transforms a [`CreateViewNode`] node.
     fn transform_create_view(&mut self, node: CreateViewNode) -> CreateViewNode {
         self.default_transform_create_view(node)

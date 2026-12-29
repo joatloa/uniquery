@@ -8,6 +8,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Aggregate Function Builder --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AggregateFunctionBuilder<O = ()> {
     aggregate_function_node: AggregateFunctionNode,
@@ -102,6 +104,8 @@ impl<O> AggregateFunctionBuilder<O> {
         self.aggregate_function_node
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl<O> From<AggregateFunctionBuilder<O>> for OperationNode {
     fn from(builder: AggregateFunctionBuilder<O>) -> Self {

@@ -6,6 +6,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Update Query Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct UpdateQueryNode {
     pub table: Option<Box<OperationNode>>,
@@ -28,6 +30,8 @@ impl From<UpdateQueryNode> for OperationNode {
         Self::UpdateQueryNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for UpdateQueryNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

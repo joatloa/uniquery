@@ -6,6 +6,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Column Definition Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnDefinitionNode {
     pub column: ColumnNode,
@@ -31,6 +33,8 @@ impl From<ColumnDefinitionNode> for OperationNode {
         Self::ColumnDefinitionNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for ColumnDefinitionNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

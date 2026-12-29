@@ -343,6 +343,27 @@ fn merge() {
     assert_eq!(compiled.parameters, [1, 2, 3].map(SqlValue::Int));
 }
 
+#[test]
+fn merge_modifiers_are_separated() {
+    let merge = || {
+        Merge::into("a")
+            .using("b", col("a.id").eq(col("b.id")))
+            .when_matched()
+            .then_delete()
+    };
+    let base = r#"MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN MATCHED THEN DELETE"#;
+
+    assert_eq!(pg(merge().modifier("X")), format!("{base} X"));
+    assert_eq!(
+        pg(merge().modifier("X").modifier("Y")),
+        format!("{base} X Y")
+    );
+    assert_eq!(
+        pg(merge().returning("a.id").modifier("X")),
+        format!(r#"{base} RETURNING "a"."id" X"#)
+    );
+}
+
 // -------------------- Templates --------------------
 
 #[test]

@@ -9,7 +9,7 @@ use crate::{
         convert::*,
         expr::{Expr, and_into, table},
     },
-    compiler::{CompileError, CompiledQuery, SqlCompiler},
+    compiler::{CompileError, CompiledQuery, DialectKind, SqlCompiler},
     node::*,
 };
 
@@ -362,13 +362,13 @@ impl Merge {
     ///     .when_matched()
     ///     .then_update(|update| update.set("quantity", col("deliveries.quantity")))
     ///     .modifier("-- requested by billing");
-    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"MERGE INTO "stock" USING "deliveries" ON "stock"."sku" = "deliveries"."sku" WHEN MATCHED THEN UPDATE SET "quantity" = "deliveries"."quantity"-- requested by billing"#);
+    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"MERGE INTO "stock" USING "deliveries" ON "stock"."sku" = "deliveries"."sku" WHEN MATCHED THEN UPDATE SET "quantity" = "deliveries"."quantity" -- requested by billing"#);
     /// ```
     ///
     /// The generated SQL (PostgreSQL):
     ///
     /// ```sql
-    /// MERGE INTO "stock" USING "deliveries" ON "stock"."sku" = "deliveries"."sku" WHEN MATCHED THEN UPDATE SET "quantity" = "deliveries"."quantity"-- requested by billing
+    /// MERGE INTO "stock" USING "deliveries" ON "stock"."sku" = "deliveries"."sku" WHEN MATCHED THEN UPDATE SET "quantity" = "deliveries"."quantity" -- requested by billing
     /// ```
     pub fn modifier(mut self, sql: impl Into<String>) -> Self {
         push_end_modifier(&mut self.node.end_modifiers, sql);
@@ -454,6 +454,11 @@ impl Merge {
     /// ```
     pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
         D::compile_query(&self.node)
+    }
+
+    /// Compiles the statement for a dialect chosen at run time. See [`DialectKind`].
+    pub fn compile_with(&self, dialect: DialectKind) -> Result<CompiledQuery, CompileError> {
+        dialect.compile(&self.node)
     }
 
     /// Returns the finished syntax tree node, for inspection, transformation or custom compilers.

@@ -12,6 +12,8 @@ fn raw(sql: impl Into<String>) -> OperationNode {
     .into()
 }
 
+// -------------------- Create Table --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateTable {
     node: CreateTableNode,
@@ -140,6 +142,8 @@ impl CreateTable {
         self.node
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<CreateTable> for OperationNode {
     fn from(builder: CreateTable) -> Self {

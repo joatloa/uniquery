@@ -16,11 +16,19 @@ pub struct PostgresDialect {
     parameters: Vec<SqlValue>,
     error: Option<String>,
     inline_depth: usize,
+    /// Addresses of the bound values, when they are to be moved, not cloned.
+    taken: Option<Vec<usize>>,
 }
 
 impl_default_sql_dialect! {
     PostgresDialect,
     dialect: {
+        fn append_placeholder(&mut self) {
+            use std::fmt::Write;
+
+            // Writing to a `String` cannot fail.
+            let _ = write!(self.sql, "${}", self.parameters.len());
+        }
         fn bytes_literal(&self, bytes: &[u8]) -> String {
             format!("'\\x{}'", hex(bytes))
         }

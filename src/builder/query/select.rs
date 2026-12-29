@@ -8,7 +8,7 @@ use crate::{
         convert::*,
         expr::{Expr, add_where, and_into},
     },
-    compiler::{CompileError, CompiledQuery, SqlCompiler},
+    compiler::{CompileError, CompiledQuery, DialectKind, SqlCompiler},
     node::*,
 };
 
@@ -1256,6 +1256,11 @@ impl Select {
     /// ```
     pub fn compile<D: SqlCompiler>(&self) -> Result<CompiledQuery, CompileError> {
         D::compile_query(&self.node)
+    }
+
+    /// Compiles the statement for a dialect chosen at run time. See [`DialectKind`].
+    pub fn compile_with(&self, dialect: DialectKind) -> Result<CompiledQuery, CompileError> {
+        dialect.compile(&self.node)
     }
 
     /// Returns the finished syntax tree node, for inspection, transformation or custom compilers.

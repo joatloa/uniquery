@@ -5,6 +5,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Create Table Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateTableNode {
     pub table: TableNode,
@@ -24,6 +26,8 @@ impl From<CreateTableNode> for OperationNode {
         Self::CreateTableNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for CreateTableNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

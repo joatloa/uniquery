@@ -3,6 +3,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Join --------------------
+
 /// A join that can be built once and added to several queries.
 ///
 /// ```
@@ -260,6 +262,8 @@ impl Join {
         Self::new(JoinType::OuterApply, table, None)
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<Join> for JoinNode {
     fn from(join: Join) -> Self {

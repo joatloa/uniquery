@@ -1,5 +1,7 @@
 //! Column data types referenced by data-type nodes.
 
+// -------------------- Column Data Types --------------------
+
 /// Mirrors Kysely's `ColumnDataType` union.
 ///
 /// TypeScript models the parameterized forms as template literal types such as

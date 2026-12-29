@@ -12,6 +12,8 @@ pub struct MysqlDialect {
     parameters: Vec<SqlValue>,
     error: Option<String>,
     inline_depth: usize,
+    /// Addresses of the bound values, when they are to be moved, not cloned.
+    taken: Option<Vec<usize>>,
 }
 
 impl_default_sql_dialect! {
@@ -21,6 +23,7 @@ impl_default_sql_dialect! {
         fn left_identifier_wrapper(&self) -> &'static str { "`" }
         fn right_identifier_wrapper(&self) -> &'static str { "`" }
         fn parameter_placeholder(&self) -> String { "?".into() }
+        fn append_placeholder(&mut self) { self.append("?"); }
         fn left_explain_options_wrapper(&self) -> &'static str { "" }
         fn right_explain_options_wrapper(&self) -> &'static str { "" }
         fn explain_option_assignment(&self) -> &'static str { "=" }

@@ -5,6 +5,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Window Frames --------------------
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameUnits {
     Rows,
@@ -28,6 +30,8 @@ pub struct WindowFrame {
     pub start: FrameBound,
     pub end: FrameBound,
 }
+
+// -------------------- Over Node --------------------
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OverNode {

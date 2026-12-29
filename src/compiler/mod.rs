@@ -38,6 +38,7 @@ mod error;
 mod kind;
 mod shared;
 mod sql;
+mod strict;
 
 pub use dialects::{MysqlDialect, PostgresDialect, SqliteDialect};
 pub use error::{BindError, CompileError};

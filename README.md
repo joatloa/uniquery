@@ -39,13 +39,13 @@ Uniquery constructs SQL queries as inspectable operation nodes and compiles them
 
 ```toml
 [dependencies]
-uniquery = "0.2.1"
+uniquery = "0.3.0"
 ```
 
 Optional value integrations are enabled explicitly:
 
 ```toml
-uniquery = { version = "0.2.1", features = ["chrono", "uuid", "decimal", "json"] }
+uniquery = { version = "0.3.0", features = ["chrono", "uuid", "decimal", "json"] }
 ```
 
 ## Quick start
@@ -117,8 +117,8 @@ let delete = Delete::from("sessions")
 
 ### Schema management
 
-Schema builders produce inspectable operation nodes and use the same `build()`
-and `Into<OperationNode>` patterns as query builders.
+Schema builders produce inspectable operation nodes and use the same `build()`,
+`compile()` and `Into<OperationNode>` patterns as query builders.
 
 ```rust
 use uniquery::{Column, CreateSchema, CreateTable, DropTable};
@@ -174,6 +174,19 @@ features the chosen engine lacks: for example, `or_ignore()` on PostgreSQL or
 `for_update()` on SQLite is emitted for the database to validate. `CompileError`
 is reserved for safety checks, compiler limitations and constructs that cannot be
 represented faithfully. Test your queries against the database you use.
+
+When the dialect is only known at run time, use `DialectKind`, or `compile_with`
+on any statement builder. `DialectKind::compile_strict` does reject clauses the
+dialect lacks, such as `RETURNING` on MySQL, which is useful in tests of queries
+that have to run on several databases:
+
+```rust
+use uniquery::{Insert, compiler::DialectKind};
+
+let query = Insert::into("users").columns("name").values("Ada").returning("id").build();
+let error = DialectKind::Mysql.compile_strict(&query).unwrap_err();
+assert_eq!(error.to_string(), "RETURNING is not supported by MySQL");
+```
 
 ### Values versus column references
 

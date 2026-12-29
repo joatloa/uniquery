@@ -41,11 +41,14 @@ pub mod value;
 
 pub mod root;
 pub mod transformer;
+pub(crate) mod values_mut;
 pub mod visitor;
 
 pub use self::{
     common::*, expression::*, identifier::*, json::*, query::*, reference::*, schema::*, value::*,
 };
+
+// -------------------- Operation Node --------------------
 
 /// The single flat enum containing all 100 Kysely operation-node variants.
 #[derive(Debug, Clone, PartialEq)]

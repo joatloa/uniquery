@@ -7,6 +7,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Column --------------------
+
 /// A column definition, for `CreateTable` and `AlterTable`.
 ///
 /// ```
@@ -179,6 +181,8 @@ impl Column {
         self
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<Column> for ColumnDefinitionNode {
     fn from(column: Column) -> Self {

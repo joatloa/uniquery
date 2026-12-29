@@ -12,6 +12,8 @@ pub struct SqliteDialect {
     parameters: Vec<SqlValue>,
     error: Option<String>,
     inline_depth: usize,
+    /// Addresses of the bound values, when they are to be moved, not cloned.
+    taken: Option<Vec<usize>>,
 }
 
 impl_default_sql_dialect! {
@@ -21,6 +23,7 @@ impl_default_sql_dialect! {
         fn left_identifier_wrapper(&self) -> &'static str { "\"" }
         fn right_identifier_wrapper(&self) -> &'static str { "\"" }
         fn parameter_placeholder(&self) -> String { "?".into() }
+        fn append_placeholder(&mut self) { self.append("?"); }
         fn auto_increment(&self) -> &'static str { "AUTOINCREMENT" }
         fn default_insert_value(&self) -> &'static str { "NULL" }
         fn left_explain_options_wrapper(&self) -> &'static str { "" }
@@ -36,7 +39,7 @@ impl_default_sql_dialect! {
 
         fn visit_or_action(&mut self, node: &OrActionNode) -> VisitControl {
             self.append("OR ");
-            self.append(&node.action.to_ascii_uppercase());
+            self.append_uppercase(&node.action);
             VisitControl::SkipChildren
         }
     }

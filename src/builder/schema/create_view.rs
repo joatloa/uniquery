@@ -4,6 +4,8 @@ use crate::{
     node::{CreateViewAsNode, CreateViewNode, OperationNode, RawNode},
 };
 
+// -------------------- Create View --------------------
+
 /// Builds `CREATE VIEW`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateView {
@@ -79,6 +81,8 @@ impl CreateView {
         self.node
     }
 }
+
+// -------------------- Conversions --------------------
 
 impl From<CreateView> for OperationNode {
     fn from(builder: CreateView) -> Self {

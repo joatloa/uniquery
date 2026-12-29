@@ -6,6 +6,8 @@ use crate::node::{
     visitor::{OperationNodeVisitor, OperationNodeWalk, VisitControl},
 };
 
+// -------------------- Insert Query Node --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct InsertQueryNode {
     pub into: Option<TableNode>,
@@ -29,6 +31,8 @@ impl From<InsertQueryNode> for OperationNode {
         Self::InsertQueryNode(node)
     }
 }
+
+// -------------------- Traversal --------------------
 
 impl OperationNodeWalk for InsertQueryNode {
     fn walk<V: OperationNodeVisitor + ?Sized>(&self, visitor: &mut V) -> VisitControl {

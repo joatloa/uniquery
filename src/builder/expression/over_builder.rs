@@ -3,6 +3,8 @@ use crate::{
     node::*,
 };
 
+// -------------------- Over Builder --------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct OverBuilder {
     over_node: OverNode,
@@ -92,6 +94,8 @@ impl OverBuilder {
         self.over_node
     }
 }
+
+// -------------------- Trait Implementations --------------------
 
 impl Default for OverBuilder {
     fn default() -> Self {

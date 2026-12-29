@@ -5,7 +5,7 @@
 mod default_insert_value_node;
 mod default_value_node;
 mod primitive_value_list_node;
-mod sql_value;
+pub(crate) mod sql_value;
 mod value_list_node;
 mod value_node;
 
