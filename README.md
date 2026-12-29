@@ -217,33 +217,33 @@ Nothing is executed against a database. Results depend on the machine and should
 
 ### Results
 
-The following are Criterion's estimated median times, rounded for readability.
+The following are Criterion's point estimates, rounded for readability.
 
 | Statement | Uniquery build | SeaQuery build | Uniquery build + compile | SeaQuery build + compile |
 |---|---:|---:|---:|---:|
-| `SELECT` | 6.646 µs | 6.003 µs | 11.104 µs | 8.947 µs |
-| `INSERT` | 1.324 µs | 1.298 µs | 2.711 µs | 2.001 µs |
-| `UPDATE` | 1.616 µs | 1.069 µs | 2.596 µs | 1.667 µs |
-| `DELETE` | 1.224 µs | 1.109 µs | 1.864 µs | 1.920 µs |
-| `CREATE TABLE` | 1.351 µs | 1.809 µs | 2.325 µs | 2.390 µs |
-| `ALTER TABLE` | 355 ns | 533 ns | 852 ns | 708 ns |
-| `DROP TABLE` | 45 ns | 68 ns | 165 ns | 83 ns |
-| `CREATE INDEX` | 573 ns | 347 ns | 1.108 µs | 648 ns |
-| `DROP INDEX` | 48 ns | 73 ns | 174 ns | 83 ns |
-| `CREATE TYPE` | 138 ns | 141 ns | 670 ns | 376 ns |
-| `ALTER TYPE` | 81 ns | 115 ns | 352 ns | 207 ns |
-| `DROP TYPE` | 104 ns | 104 ns | 272 ns | 139 ns |
+| `SELECT` | 9.371 µs | 8.202 µs | 13.485 µs | 11.978 µs |
+| `INSERT` | 1.773 µs | 1.728 µs | 3.140 µs | 2.711 µs |
+| `UPDATE` | 2.261 µs | 1.339 µs | 3.193 µs | 2.256 µs |
+| `DELETE` | 1.593 µs | 1.436 µs | 2.237 µs | 2.542 µs |
+| `CREATE TABLE` | 1.864 µs | 2.538 µs | 2.942 µs | 3.159 µs |
+| `ALTER TABLE` | 484 ns | 666 ns | 1.050 µs | 977 ns |
+| `DROP TABLE` | 67 ns | 86 ns | 208 ns | 107 ns |
+| `CREATE INDEX` | 752 ns | 461 ns | 1.329 µs | 922 ns |
+| `DROP INDEX` | 70 ns | 94 ns | 208 ns | 106 ns |
+| `CREATE TYPE` | 200 ns | 187 ns | 863 ns | 509 ns |
+| `ALTER TYPE` | 113 ns | 146 ns | 438 ns | 268 ns |
+| `DROP TYPE` | 149 ns | 133 ns | 336 ns | 177 ns |
 
 Uniquery-only results:
 
 | Statement | Build | Build + compile |
 |---|---:|---:|
-| `MERGE` | 2.705 µs | 3.654 µs |
-| `CREATE VIEW` | 1.040 µs | 1.738 µs |
-| `DROP VIEW` | 46 ns | 165 ns |
-| `REFRESH MATERIALIZED VIEW` | 45 ns | 167 ns |
-| `CREATE SCHEMA` | 18 ns | 91 ns |
-| `DROP SCHEMA` | 18 ns | 96 ns |
+| `MERGE` | 3.770 µs | 4.654 µs |
+| `CREATE VIEW` | 1.316 µs | 2.185 µs |
+| `DROP VIEW` | 70 ns | 213 ns |
+| `REFRESH MATERIALIZED VIEW` | 70 ns | 206 ns |
+| `CREATE SCHEMA` | 24 ns | 132 ns |
+| `DROP SCHEMA` | 24 ns | 106 ns |
 
 Before measuring, each compared pair is checked to produce the same bound values and the same SQL, ignoring letter case, identifier quotes, parentheses, spacing and the order of a column's `DEFAULT` and `NOT NULL`. One difference in work remains: Uniquery parses dotted names such as `"u.id"` at run time, while SeaQuery is given `("u", "id")`.
 
