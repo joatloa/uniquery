@@ -107,7 +107,33 @@ pub trait SqlCompiler {
     /// State and visitor type used by the default compile operations.
     type State: Default + Dialect + OperationNodeVisitor;
 
+    /// Fails if the tree has a clause that the database does not have.
+    ///
+    /// The default accepts everything, which suits a dialect of your own until
+    /// you know what to reject.
+    fn check(_root: &impl OperationNodeWalk) -> Result<(), CompileError> {
+        Ok(())
+    }
+
+    /// Compiles a tree.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the dialect does not have one of the clauses, and names it.
+    /// Also fails if the tree is malformed or cannot be represented.
     fn compile_query(root: &impl OperationNodeWalk) -> Result<CompiledQuery, CompileError> {
+        Self::check(root)?;
+        Self::compile_query_unchecked(root)
+    }
+
+    /// Like [`compile_query`](Self::compile_query), but leaves it to the database
+    /// to reject clauses that it does not have.
+    ///
+    /// Use it for databases that have more than the dialect, such as MariaDB,
+    /// which has `RETURNING`.
+    fn compile_query_unchecked(
+        root: &impl OperationNodeWalk,
+    ) -> Result<CompiledQuery, CompileError> {
         let mut compiler = Self::State::default();
         let control = root.walk(&mut compiler);
 

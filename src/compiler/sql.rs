@@ -1,7 +1,7 @@
 // -------------------- Default SQL Dialect --------------------
 
 macro_rules! impl_default_sql_dialect {
-    ($dialect:ty, dialect: $dialect_overrides:block, visitor: $visitor_overrides:block) => {
+    ($dialect:ty, kind: $kind:expr, dialect: $dialect_overrides:block, visitor: $visitor_overrides:block) => {
         redundancy::reimpl! {
             template DefaultVisitor {
                 // ----- Identifiers and references
@@ -1127,9 +1127,17 @@ macro_rules! impl_default_sql_dialect {
         impl crate::compiler::SqlCompiler for $dialect {
             type State = Self;
 
+            fn check(
+                root: &impl OperationNodeWalk,
+            ) -> Result<(), crate::compiler::CompileError> {
+                crate::compiler::support::check($kind, root)
+            }
+
             fn compile_query_owned(
                 mut root: OperationNode,
             ) -> Result<crate::compiler::CompiledQuery, crate::compiler::CompileError> {
+                Self::check(&root)?;
+
                 let mut state = Self { taken: Some(Vec::new()), ..Self::default() };
                 let _ = root.walk(&mut state);
                 if let Some(error) = state.error {

@@ -14,18 +14,24 @@ use crate::run;
 
 // -------------------- Helpers --------------------
 
+// Unchecked, so that every clause can be rendered in every dialect.
+
 fn pg(statement: impl Into<OperationNode>) -> String {
-    let compiled = PostgresDialect::compile_query(&statement.into()).unwrap();
+    let compiled = PostgresDialect::compile_query_unchecked(&statement.into()).unwrap();
     assert!(compiled.parameters.is_empty(), "DDL cannot bind parameters");
     compiled.sql
 }
 
 fn mysql(statement: impl Into<OperationNode>) -> String {
-    MysqlDialect::compile_query(&statement.into()).unwrap().sql
+    MysqlDialect::compile_query_unchecked(&statement.into())
+        .unwrap()
+        .sql
 }
 
 fn sqlite(statement: impl Into<OperationNode>) -> String {
-    SqliteDialect::compile_query(&statement.into()).unwrap().sql
+    SqliteDialect::compile_query_unchecked(&statement.into())
+        .unwrap()
+        .sql
 }
 
 /// Compiles for SQLite and runs the statement on `database`.

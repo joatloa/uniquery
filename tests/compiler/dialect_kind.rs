@@ -1,7 +1,7 @@
 //! Runtime dialect choice and `From` conversions into `SqlValue`.
 
 use uniquery::{
-    Column, CreateSchema, CreateTable, Delete, Insert, Merge, Select, Update, col,
+    Column, CreateSchema, CreateTable, DropTable, Delete, Insert, Merge, Select, Update, col,
     compiler::{DialectKind, MysqlDialect, PostgresDialect, SqlCompiler, SqliteDialect},
     node::{ColumnDataType, OperationNode, PrimitiveValueListNode, SqlValue},
 };
@@ -61,7 +61,7 @@ fn unsigned_values_are_bound_and_inlined_without_truncation() {
 #[test]
 fn builders_compile_with_a_runtime_dialect() {
     let query = Select::from("users").select("id");
-    let schema = CreateSchema::new("app");
+    let schema = DropTable::new("users");
     for kind in [
         DialectKind::Postgres,
         DialectKind::Mysql,
@@ -121,10 +121,10 @@ fn moved_values_keep_placeholder_order() {
     assert_eq!(compiled.parameters, ["a", "b"].map(SqlValue::from));
 }
 
-// -------------------- Strict Mode --------------------
+// -------------------- Unsupported Clauses --------------------
 
 #[test]
-fn strict_mode_names_the_clause_and_the_dialect() {
+fn unsupported_clauses_are_rejected_by_name() {
     use DialectKind::{Mysql, Postgres, Sqlite};
 
     let insert = || Insert::into("t").columns("a").values(1);
@@ -175,16 +175,16 @@ fn strict_mode_names_the_clause_and_the_dialect() {
             (Mysql, "MySQL"),
             (Sqlite, "SQLite"),
         ] {
-            // The lenient mode accepts everything.
-            let lenient = kind.compile(&tree).unwrap();
-            let strict = kind.compile_strict(&tree);
-            if rejected.contains(&kind) {
-                assert_eq!(
-                    strict.unwrap_err().to_string(),
-                    format!("{clause} is not supported by {name}")
-                );
-            } else {
-                assert_eq!(strict.unwrap(), lenient);
+            let unchecked = kind.compile_unchecked(&tree).unwrap();
+            for compiled in [kind.compile(&tree), kind.compile_owned(tree.clone())] {
+                if rejected.contains(&kind) {
+                    assert_eq!(
+                        compiled.unwrap_err().to_string(),
+                        format!("{clause} is not supported by {name}")
+                    );
+                } else {
+                    assert_eq!(compiled.unwrap(), unchecked);
+                }
             }
         }
     }

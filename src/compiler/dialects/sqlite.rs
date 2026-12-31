@@ -18,6 +18,7 @@ pub struct SqliteDialect {
 
 impl_default_sql_dialect! {
     SqliteDialect,
+    kind: crate::compiler::DialectKind::Sqlite,
     dialect: {
         fn wraps_default_expressions(&self) -> bool { true }
         fn left_identifier_wrapper(&self) -> &'static str { "\"" }

@@ -2,10 +2,9 @@
 //!
 //! [`PostgresDialect`], [`MysqlDialect`] and [`SqliteDialect`] implement
 //! [`SqlCompiler`]. The result is a [`CompiledQuery`]: the SQL text and its
-//! parameters, in placeholder order. Statements are rendered for the selected
-//! dialect and the database validates unsupported or invalid SQL. A
-//! [`CompileError`] is reserved for safety checks, compiler limitations and
-//! constructs that cannot be represented faithfully.
+//! parameters, in placeholder order. A [`CompileError`] means that the dialect
+//! does not have a clause, or that the tree is malformed or cannot be
+//! represented. Everything else is validated by the database.
 //!
 //! Query builders have a `compile` method. Any tree can also be compiled
 //! directly:
@@ -39,7 +38,7 @@ mod error;
 mod kind;
 mod shared;
 mod sql;
-mod strict;
+mod support;
 
 pub use dialects::{MysqlDialect, PostgresDialect, SqliteDialect};
 pub use error::{BindError, CompileError};

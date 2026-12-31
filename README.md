@@ -169,24 +169,25 @@ let query = AlterTable::new("users")
 ### Dialect differences
 
 Compiling emits SQL for the chosen dialect, with differences in identifier
-quoting, placeholders and syntax handled by the compiler. It does not reject
-features the chosen engine lacks: for example, `or_ignore()` on PostgreSQL or
-`for_update()` on SQLite is emitted for the database to validate. `CompileError`
-is reserved for safety checks, compiler limitations and constructs that cannot be
-represented faithfully. Test your queries against the database you use.
-
-When the dialect is only known at run time, use `DialectKind`, or `compile_with`
-on any statement builder. `DialectKind::compile_strict` does reject clauses the
-dialect lacks, such as `RETURNING` on MySQL, which is useful in tests of queries
-that have to run on several databases:
+quoting, placeholders and syntax handled by the compiler. Clauses that the
+database does not have are rejected, such as `RETURNING` on MySQL or
+`for_update()` on SQLite:
 
 ```rust
 use uniquery::{Insert, compiler::DialectKind};
 
-let query = Insert::into("users").columns("name").values("Ada").returning("id").build();
-let error = DialectKind::Mysql.compile_strict(&query).unwrap_err();
+let query = Insert::into("users").columns("name").values("Ada").returning("id");
+let error = query.compile_with(DialectKind::Mysql).unwrap_err();
 assert_eq!(error.to_string(), "RETURNING is not supported by MySQL");
 ```
+
+Raw SQL, functions, operators and data types are not checked, and neither is the
+version of the database, so test your queries against the one you use. For a
+database that has more than its dialect, such as MariaDB, use
+`DialectKind::compile_unchecked`.
+
+`DialectKind` and `compile_with` choose the dialect at run time. When you know it
+at compile time, use `compile::<PostgresDialect>()`.
 
 ### Values versus column references
 

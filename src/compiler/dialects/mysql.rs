@@ -18,6 +18,7 @@ pub struct MysqlDialect {
 
 impl_default_sql_dialect! {
     MysqlDialect,
+    kind: crate::compiler::DialectKind::Mysql,
     dialect: {
         fn wraps_default_expressions(&self) -> bool { true }
         fn left_identifier_wrapper(&self) -> &'static str { "`" }

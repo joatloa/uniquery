@@ -34,16 +34,24 @@ fn on(database: &Connection, query: impl Into<OperationNode>) -> Vec<String> {
     run(database, &compiled.sql, &compiled.parameters)
 }
 
+// Unchecked, so that every clause can be rendered in every dialect.
+
 fn pg(query: impl Into<OperationNode>) -> String {
-    PostgresDialect::compile_query(&query.into()).unwrap().sql
+    PostgresDialect::compile_query_unchecked(&query.into())
+        .unwrap()
+        .sql
 }
 
 fn mysql(query: impl Into<OperationNode>) -> String {
-    MysqlDialect::compile_query(&query.into()).unwrap().sql
+    MysqlDialect::compile_query_unchecked(&query.into())
+        .unwrap()
+        .sql
 }
 
 fn sqlite(query: impl Into<OperationNode>) -> String {
-    SqliteDialect::compile_query(&query.into()).unwrap().sql
+    SqliteDialect::compile_query_unchecked(&query.into())
+        .unwrap()
+        .sql
 }
 
 fn fails<D: SqlCompiler>(query: impl Into<OperationNode>) -> bool {

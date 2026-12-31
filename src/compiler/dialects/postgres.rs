@@ -22,6 +22,7 @@ pub struct PostgresDialect {
 
 impl_default_sql_dialect! {
     PostgresDialect,
+    kind: crate::compiler::DialectKind::Postgres,
     dialect: {
         fn append_placeholder(&mut self) {
             use std::fmt::Write;
