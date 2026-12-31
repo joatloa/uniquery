@@ -217,9 +217,7 @@ pub trait Dialect {
         let mut output = String::with_capacity(identifier.len());
         for character in identifier.chars() {
             output.push(character);
-            if Some(character) == left {
-                output.push(character);
-            } else if Some(character) == right {
+            if Some(character) == left || Some(character) == right {
                 output.push(character);
             }
         }

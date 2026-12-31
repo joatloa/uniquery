@@ -26,8 +26,9 @@
 //!
 //! When the database is only known at run time, use [`DialectKind`].
 //!
-//! To add a dialect, implement [`Dialect`] and [`OperationNodeVisitor`] for
-//! its state type, then set [`SqlCompiler::State`] to that type in the
+//! To add a dialect, implement [`Dialect`] and
+//! [`OperationNodeVisitor`](crate::node::visitor::OperationNodeVisitor) for its
+//! state type, then set [`SqlCompiler::State`] to that type in the
 //! [`SqlCompiler`] implementation.
 //!
 //! The shared implementation follows the semantics of Kysely's

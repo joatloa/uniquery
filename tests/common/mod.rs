@@ -131,7 +131,7 @@ fn schema_statements() -> Vec<OperationNode> {
 // -------------------- Nodes Without Builders --------------------
 
 fn nodes_without_builders() -> Vec<OperationNode> {
-    let column = || OperationNode::from(Expr::from(col("c")));
+    let column = || OperationNode::from(col("c"));
     let mut select = Select::from("t").select("a").build();
     select.top = Some(TopNode {
         expression: NumericLiteral::BigInt(1),
