@@ -1,0 +1,3 @@
+title: Tables and schema
+icon: table
+order: [create-table, alter-table, indexes-views-types]

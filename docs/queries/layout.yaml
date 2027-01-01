@@ -1,0 +1,3 @@
+title: Queries
+icon: search
+order: [select, conditions, joins, insert, update-and-delete, functions, subqueries, json, merge]

@@ -1,2 +1,6 @@
 /target
 kysely
+
+# Documentation website
+/node_modules
+/dist

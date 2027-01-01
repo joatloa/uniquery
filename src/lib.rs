@@ -49,7 +49,37 @@ pub use builder::{
     window,
 };
 
-/// Compiles the README examples as part of `cargo test`.
+/// Compiles the examples of the README and the documentation as part of `cargo test`.
 #[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-pub struct ReadmeDoctests;
+#[allow(rustdoc::invalid_codeblock_attributes)] // Docweave shows `title="..."`.
+mod doctests {
+    macro_rules! pages {
+        ($($name:ident $path:literal)+) => {$(
+            #[doc = include_str!($path)]
+            struct $name;
+        )+};
+    }
+
+    pages! {
+        Readme "../README.md"
+        FirstQuery "../docs/getting-started/first-query.md"
+        NamesAndValues "../docs/getting-started/names-and-values.md"
+        Dialects "../docs/guides/dialects.md"
+        InspectQueries "../docs/guides/inspect-queries.md"
+        RawSql "../docs/guides/raw-sql.md"
+        RunQueries "../docs/guides/run-queries.md"
+        Index "../docs/index.md"
+        Conditions "../docs/queries/conditions.md"
+        Functions "../docs/queries/functions.md"
+        Insert "../docs/queries/insert.md"
+        Joins "../docs/queries/joins.md"
+        Json "../docs/queries/json.md"
+        Merge "../docs/queries/merge.md"
+        Select "../docs/queries/select.md"
+        Subqueries "../docs/queries/subqueries.md"
+        UpdateAndDelete "../docs/queries/update-and-delete.md"
+        AlterTable "../docs/schema/alter-table.md"
+        CreateTable "../docs/schema/create-table.md"
+        IndexesViewsTypes "../docs/schema/indexes-views-types.md"
+    }
+}

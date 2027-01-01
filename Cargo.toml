@@ -11,6 +11,13 @@ documentation = "https://docs.rs/uniquery"
 description = "A type-safe SQL query builder and compiler for Rust."
 keywords = ["sql", "query-builder", "rust", "database", "ast"]
 categories = ["database", "development-tools"]
+exclude = [
+    "/docs",
+    "/docweave.yaml",
+    "/extensions",
+    "/package.json",
+    "/package-lock.json",
+]
 
 [workspace]
 resolver = "3"

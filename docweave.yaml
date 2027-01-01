@@ -1,0 +1,10 @@
+name: Uniquery
+description: Build SQL in Rust, and get the right SQL for PostgreSQL, MySQL or SQLite.
+url: https://joatloa.github.io/uniquery
+repository: https://github.com/joatloa/uniquery
+edit: https://github.com/joatloa/uniquery/edit/main
+links:
+  - { label: API reference, href: https://docs.rs/uniquery }
+  - { label: Changelog, href: https://github.com/joatloa/uniquery/blob/main/CHANGELOG.md }
+plugins:
+  - ./extensions/diagram/index.js

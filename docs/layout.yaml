@@ -1,0 +1,8 @@
+order: [getting-started, queries, schema, guides, reference]
+defaults:
+  hero:
+    title: SQL, written in Rust
+    description: Build queries from small pieces, and get safe SQL for PostgreSQL, MySQL or SQLite.
+    actions:
+      - { label: Get started, href: getting-started/first-query.md }
+      - { label: Queries, href: queries/select.md }
