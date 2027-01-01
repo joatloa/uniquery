@@ -153,6 +153,31 @@ fn case_cast_raw_sql_and_null() {
     );
 }
 
+#[test]
+fn concat_joins_text_on_every_dialect() {
+    let query = Select::from("users").select(
+        col("first")
+            .concat(" ")
+            .concat(col("last"))
+            .concat(Select::from("titles").select("name"))
+            .as_("name"),
+    );
+
+    let sql = query.compile::<PostgresDialect>().unwrap().sql;
+    assert_eq!(
+        sql,
+        r#"SELECT (("first" || $1) || "last") || (SELECT "name" FROM "titles") AS "name" FROM "users""#
+    );
+
+    // `||` means `OR` there.
+    let compiled = query.compile::<MysqlDialect>().unwrap();
+    assert_eq!(
+        compiled.sql,
+        "SELECT concat(concat(concat(`first`, ?), `last`), (SELECT `name` FROM `titles`)) AS `name` FROM `users`"
+    );
+    assert_eq!(compiled.parameters, [SqlValue::Text(" ".to_owned())]);
+}
+
 // -------------------- Aggregates and Windows --------------------
 
 #[test]

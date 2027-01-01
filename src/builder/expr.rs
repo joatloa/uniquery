@@ -79,7 +79,7 @@ macro_rules! operators {
             pub fn rem(self, right: impl $crate::builder::convert::IntoValue) -> $crate::builder::expr::Expr {
                 $crate::builder::expr::binary(self.into_operand(), $crate::node::Operator::Mod, $crate::builder::convert::IntoValue::into_value(right).0)
             }
-            /// `self || right`.
+            /// `self || right`, or `concat(self, right)` on MySQL.
             pub fn concat(self, right: impl $crate::builder::convert::IntoValue) -> $crate::builder::expr::Expr {
                 $crate::builder::expr::binary(self.into_operand(), $crate::node::Operator::Concat, $crate::builder::convert::IntoValue::into_value(right).0)
             }

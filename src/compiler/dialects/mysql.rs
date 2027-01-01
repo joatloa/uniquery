@@ -34,6 +34,24 @@ impl_default_sql_dialect! {
         }
     },
     visitor: {
+        /// `||` means `OR` in MySQL's default mode, so text is joined with `concat`.
+        fn visit_binary_operation(&mut self, node: &BinaryOperationNode) -> VisitControl {
+            if is_concat(node) {
+                self.append("concat(");
+                self.emit_op(without_parens(&node.left_operand));
+                self.append(", ");
+                self.emit_op(without_parens(&node.right_operand));
+                self.append(")");
+            } else {
+                self.emit_op(&node.left_operand);
+                self.append(" ");
+                self.emit_op(&node.operator);
+                self.append(" ");
+                self.emit_op(&node.right_operand);
+            }
+            VisitControl::SkipChildren
+        }
+
         fn visit_create_index(&mut self, node: &CreateIndexNode) -> VisitControl {
             self.append("CREATE ");
             if node.unique == Some(true) { self.append("UNIQUE "); }
@@ -94,5 +112,28 @@ impl_default_sql_dialect! {
             }
             VisitControl::SkipChildren
         }
+    }
+}
+
+// -------------------- Concatenation --------------------
+
+fn is_concat(node: &BinaryOperationNode) -> bool {
+    matches!(
+        node.operator.as_ref(),
+        OperationNode::OperatorNode(OperatorNode {
+            operator: Operator::Concat
+        })
+    )
+}
+
+/// Arguments of a function need no parentheses, except around a subquery.
+fn without_parens(node: &OperationNode) -> &OperationNode {
+    match node {
+        OperationNode::ParensNode(parens)
+            if matches!(*parens.node, OperationNode::BinaryOperationNode(_)) =>
+        {
+            &parens.node
+        }
+        other => other,
     }
 }

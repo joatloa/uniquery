@@ -228,35 +228,35 @@ impl Join {
 
     // ----- Apply
 
-    /// Builds a `CROSS APPLY`, as written by SQL Server and Oracle. The compiler emits it as written; the database rejects it when unsupported.
+    /// Builds a `CROSS APPLY`, as written by SQL Server and Oracle. None of the built-in dialects has it, so it only compiles unchecked, for a database of your own.
     ///
     /// ### Example
     ///
     /// ```
     /// use uniquery::builder::*;
-    /// # use uniquery::compiler::PostgresDialect;
+    /// # use uniquery::compiler::{PostgresDialect, SqlCompiler};
     ///
     /// let query = Select::from("orders")
     ///     .select("orders.id")
     ///     .join(Join::cross_apply("order_items"));
-    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"SELECT "orders"."id" FROM "orders" CROSS APPLY "order_items""#);
+    /// # assert_eq!(PostgresDialect::compile_query_unchecked(&query.build()).unwrap().sql, r#"SELECT "orders"."id" FROM "orders" CROSS APPLY "order_items""#);
     /// ```
     pub fn cross_apply(table: impl IntoTable) -> Self {
         Self::new(JoinType::CrossApply, table, None)
     }
 
-    /// Builds an `OUTER APPLY`, as written by SQL Server and Oracle. The compiler emits it as written; the database rejects it when unsupported.
+    /// Builds an `OUTER APPLY`, as written by SQL Server and Oracle. None of the built-in dialects has it, so it only compiles unchecked, for a database of your own.
     ///
     /// ### Example
     ///
     /// ```
     /// use uniquery::builder::*;
-    /// # use uniquery::compiler::PostgresDialect;
+    /// # use uniquery::compiler::{PostgresDialect, SqlCompiler};
     ///
     /// let query = Select::from("orders")
     ///     .select("orders.id")
     ///     .join(Join::outer_apply("order_items"));
-    /// # assert_eq!(query.compile::<PostgresDialect>().unwrap().sql, r#"SELECT "orders"."id" FROM "orders" OUTER APPLY "order_items""#);
+    /// # assert_eq!(PostgresDialect::compile_query_unchecked(&query.build()).unwrap().sql, r#"SELECT "orders"."id" FROM "orders" OUTER APPLY "order_items""#);
     /// ```
     pub fn outer_apply(table: impl IntoTable) -> Self {
         Self::new(JoinType::OuterApply, table, None)

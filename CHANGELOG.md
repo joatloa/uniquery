@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- `concat` joins text on MySQL too. It became `||`, which means `OR` there, and is now `concat(a, b)`.
 - `Merge::modifier` put no space before the first modifier, which made the SQL invalid.
 
 ### Performance
