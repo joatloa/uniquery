@@ -1,7 +1,7 @@
 //! Runtime dialect choice and `From` conversions into `SqlValue`.
 
 use uniquery::{
-    Column, CreateSchema, CreateTable, DropTable, Delete, Insert, Merge, Select, Update, col,
+    Column, CreateSchema, CreateTable, Delete, DropTable, Insert, Merge, Select, Update, col,
     compiler::{DialectKind, MysqlDialect, PostgresDialect, SqlCompiler, SqliteDialect},
     node::{ColumnDataType, OperationNode, PrimitiveValueListNode, SqlValue},
 };
